@@ -60,8 +60,13 @@
       <b>{{ order.shipping_name }}</b><br />
       {{ order.shipping_address|linebreaksbr }}
       {% if order.shipping_phone %}<br />{{ order.shipping_phone }}{% endif %}
+      {% if order.shipping_zone_name %}<br />zona: {{ order.shipping_zone_name }}{% endif %}
     </p>
   </div>
+
+  {% if order.is_gift %}
+  {% include "orders/_gift_box.html" %}
+  {% endif %}
 
   {% if payment %}
   <div class="account-section">

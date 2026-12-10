@@ -85,6 +85,11 @@ def build_receipt_pdf(order) -> bytes:
     rows.append(["", "", _p("Subtotal", right), _p(_money(order.subtotal), right)])
     if order.discount:
         rows.append(["", "", _p(f"Descuento {order.coupon_code}", right), _p("-" + _money(order.discount), right)])
+    if order.shipping_zone_name:  # Etapa 5
+        shipping = _money(order.shipping_cost) if order.shipping_cost else "Gratis"
+        rows.append(["", "", _p(f"Envío ({order.shipping_zone_name})", right), _p(shipping, right)])
+    if order.gift_wrap_name:
+        rows.append(["", "", _p(f"Empaque: {order.gift_wrap_name}", right), _p(_money(order.gift_wrap_cost), right)])
     rows.append(["", "", Paragraph("<b>TOTAL USD</b>", right), Paragraph(f"<b>{_money(order.total)}</b>", right)])
 
     items = Table(rows, colWidths=[90 * mm, 28 * mm, 26 * mm, 30 * mm], repeatRows=1)
@@ -102,6 +107,9 @@ def build_receipt_pdf(order) -> bytes:
         )
     )
     story += [items, Spacer(1, 10 * mm)]
+
+    if order.gift_message:
+        story += [_p("MENSAJE DE REGALO", label), _p(order.gift_message, base), Spacer(1, 6 * mm)]
 
     if payment.status == "reembolsado":
         story.append(_p("Este pedido fue cancelado y el pago se registró como reembolsado.", base))

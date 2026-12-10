@@ -6,7 +6,7 @@ catálogo, inventario, roles y control de stock en servidor.
 
 Este proyecto sigue el plan pactado en la "Respuesta del equipo a la
 solicitud de cambio de requerimientos" (MoSCoW, matriz de impacto y orden
-de implementación por etapas). **Este repositorio implementa las Etapas 1, 2, 3 y 4.**
+de implementación por etapas). **Este repositorio implementa las Etapas 1, 2, 3, 4 y 5 (examen semestral).**
 
 ## Estado del alcance
 
@@ -69,6 +69,26 @@ Después de actualizar, ejecuta `python manage.py migrate` (hay migraciones nuev
 
 Pruebas: `python manage.py test` (las 3 de concurrencia real se omiten si no usas PostgreSQL).
 
+### Implementado (Etapa 5 — Examen semestral)
+
+| # | Módulo | Dónde |
+|---|--------|-------|
+| 1 | **Tarifas de envío por zona.** El admin registra zonas con tarifa, «envío gratis desde» opcional y estado activo/inactivo (`/panel/envios/`). En el checkout el cliente elige una zona activa y ve el costo y el total antes de pagar. El servidor vuelve a validar la zona y guarda en el pedido una copia del nombre y del costo aplicado | `apps/shipping`, `apps/orders/pricing.py` |
+| 2 | **Empaque y regalo.** El admin configura empaques, costo y si admiten tarjeta (`/panel/empaques/`). El cliente elige empaque y escribe un mensaje de hasta 200 caracteres; el costo se suma al total. El admin ve la selección en el listado y en el detalle del pedido, y también aparece en el comprobante PDF y en los correos | `apps/giftwrap`, `templates/orders/_gift_box.html` |
+| 3 | **Preguntas y respuestas.** Solo los clientes autenticados preguntan; la pregunta queda pendiente. El admin responde, aprueba u oculta la pregunta, o solo la respuesta (`/panel/preguntas/`). La ficha del producto muestra únicamente las preguntas aprobadas | `apps/questions` |
+| 4 | **Guías de tallas y medidas.** El admin crea guías por categoría con filas «talla o presentación × medida × valor × unidad» (`/panel/guias/`). Se valida que no haya filas duplicadas, que cada medida use una sola unidad, que los valores sean mayores que 0 y que haya una sola guía activa por categoría. La ficha muestra la guía de la categoría o de la categoría padre y resalta las presentaciones que se pueden comprar | `apps/sizeguides` |
+
+**Extra (experiencia de usuario): «mis cupones».** El cliente puede canjear un código en `/mis-cupones/` y guardarlo para usarlo después. Ve cada cupón con su descuento, compra mínima, vencimiento y usos restantes, y lo aplica con un clic, desde esa página o desde el carrito. Los cupones vencidos, desactivados, agotados o ya usados se quitan solos. Guardar un cupón no aparta usos: al aplicarlo se validan las mismas reglas de C01 (`apps/coupons/services.py`, `SavedCoupon`).
+
+Las pantallas nuevas usan **Tailwind CSS**, cargado desde su CDN en `templates/base/base.html` con el prefijo `tw-` y sin *preflight*, para no alterar la hoja de estilos original. Por eso esas pantallas necesitan conexión a internet. Cada formulario valida en el navegador (`required`, `min`, `max`, `maxlength`) y otra vez en el servidor (forms y services).
+
+total del pedido = (subtotal − descuento del cupón) + envío + empaque. Lo calcula `apps/orders/pricing.py`, que comparten el checkout y la creación del pedido. Si no hay zonas activas, la tienda no cobra envío.
+
+```bash
+python manage.py migrate          # migraciones nuevas: shipping, giftwrap, questions, sizeguides, orders, coupons
+python manage.py seed_etapa5      # datos de demostración (se puede ejecutar varias veces sin duplicar)
+```
+
 ### Correcciones a la Etapa 2
 
 - **Reserva temporal y validación concurrente (M13/T04):** `reserve_cart` bloquea las
@@ -80,19 +100,32 @@ Pruebas: `python manage.py test` (las 3 de concurrencia real se omiten si no usa
 
 ## Cómo funciona el panel administrativo
 
-Se usa el **admin de Django** (personalizado) como panel administrativo:
-ya exige `is_staff=True` (que solo tienen los usuarios con
-`role=administrador`) y cubre el CRUD completo de categorías, productos,
-imágenes y variantes, más el registro de movimientos de inventario (a
-través de un formulario que llama a `apps.inventory.services.register_movement`,
-nunca editando el stock directamente).
+**Entrada del administrador.** Al iniciar sesión, el administrador entra
+directo al panel, con su propia cabecera (sin carrito ni menú de compra), y la
+portada de la tienda lo redirige allí. Con el botón **«ver tienda como
+cliente»** activa una *vista de cliente* en su sesión para recorrer la tienda
+tal como la ve un cliente. Una franja flotante le recuerda que está en ese modo
+y le permite **volver al panel**. Los clientes y visitantes no notan ningún
+cambio (`apps/backoffice/preview.py`).
 
-Además existe `/panel/`, una vista propia protegida con
-`@admin_required` (decorador, no solo `is_staff`), pensada como base para
-el dashboard y el detalle administrativo de pedidos de etapas
-posteriores (M19/M20). **Un cliente que entra directo a `/panel/` o a
-`/admin/` recibe 403/redirect del servidor**, verificado durante el
-desarrollo.
+El trabajo diario del administrador se hace en **`/panel/`**, el panel propio
+(Tailwind CSS), protegido con `@admin_required`: exige sesión y
+`role=administrador`, y responde 403 desde el servidor a cualquier cliente.
+
+| Sección | Ruta | Qué permite |
+|---|---|---|
+| Productos | `/panel/productos/` | Buscar y filtrar; crear y editar datos, **variantes** e **imágenes** en una sola pantalla; activar/desactivar. Una variante nueva puede traer «stock inicial», que se registra como movimiento de **entrada**. El stock de una variante existente **no se edita**: se cambia con un movimiento. Las variantes no se borran (pueden tener pedidos), se desactivan |
+| Categorías | `/panel/categorias/` | Crear categorías y subcategorías, editar y activar/desactivar. Una categoría no puede colgar de sí misma ni de sus hijas, y no se aceptan nombres equivalentes (misma URL) |
+| Inventario | `/panel/inventario/` | Historial de movimientos con filtros y formulario de **entrada**, **ajuste** o **devolución** (las ventas y cancelaciones las registra el sistema). Todo pasa por `apps.inventory.services.register_movement`: el stock nunca queda negativo y cada cambio guarda motivo y responsable. Las alertas de bajo stock tienen un botón «reponer» |
+| Cupones | `/panel/cupones/` | Crear, editar y activar/desactivar; ver usos (sin pedidos cancelados), cuántos clientes lo guardaron y si está vencido. Se aplican las mismas reglas del modelo |
+| Reseñas | `/panel/resenas/` | Filtrar por estado y estrellas; ocultar o volver a mostrar sin borrar |
+
+Además están los pedidos (`/panel/pedidos/`) y los módulos de la Etapa 5
+(envíos, empaques, preguntas y guías). El código está en `apps/backoffice`.
+
+El **admin de Django** (`/admin/`) queda para tareas poco frecuentes:
+usuarios y roles, cupones guardados por los clientes, reservas de stock y
+correcciones de emergencia.
 
 ## Puesta en marcha
 
@@ -142,7 +175,7 @@ python manage.py test apps   # pruebas (la concurrencia real requiere PostgreSQL
 
 - Tienda: <http://127.0.0.1:8000/>
 - Panel administrativo propio: <http://127.0.0.1:8000/panel/>
-- Admin de Django (CRUD de catálogo/inventario): <http://127.0.0.1:8000/admin/>
+- Admin de Django (usuarios, roles y correcciones): <http://127.0.0.1:8000/admin/>
 
 ## Notas de diseño
 

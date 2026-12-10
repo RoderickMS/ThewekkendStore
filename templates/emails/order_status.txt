@@ -7,6 +7,8 @@ Nota: {{ note }}
 Resumen:
 {% for item in order.items.all %}- {{ item.quantity }} x {{ item.product_name }}{% if item.variant_label %} ({{ item.variant_label }}){% endif %}: ${{ item.subtotal|floatformat:2 }}
 {% endfor %}{% if order.discount %}Descuento ({{ order.coupon_code }}): -${{ order.discount|floatformat:2 }}
+{% endif %}{% if order.shipping_zone_name %}Envío ({{ order.shipping_zone_name }}): {% if order.shipping_cost %}${{ order.shipping_cost|floatformat:2 }}{% else %}gratis{% endif %}
+{% endif %}{% if order.gift_wrap_name %}Empaque de regalo ({{ order.gift_wrap_name }}): ${{ order.gift_wrap_cost|floatformat:2 }}
 {% endif %}Total: ${{ order.total|floatformat:2 }}
 
 Ver tu pedido: {{ order_url }}

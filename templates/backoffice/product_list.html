@@ -1,0 +1,92 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}productos — panel administrativo{% endblock %}
+
+{% block panel_content %}
+<div class="tw-mb-6 tw-flex tw-flex-wrap tw-items-end tw-justify-between tw-gap-4">
+  <div>
+    <h1 class="tw-mb-1">productos</h1>
+    <p class="search-note tw-m-0">Edita datos, variantes e imágenes. El stock se cambia con movimientos de inventario para que quede trazado.</p>
+  </div>
+  <a href="{% url 'backoffice:product_create' %}" class="btn-primary" style="width:auto;">+ nuevo producto</a>
+</div>
+
+<form method="get" class="tw-mb-5 tw-grid tw-gap-3 tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-4 md:tw-grid-cols-12 md:tw-items-end" role="search">
+  <div class="md:tw-col-span-5">
+    <label for="f-q" class="tw-mb-1 tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">buscar</label>
+    <input id="f-q" type="search" name="q" value="{{ query }}" maxlength="100" placeholder="nombre, SKU o categoría" class="tw-block tw-w-full tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-3 tw-py-2 tw-text-sm" />
+  </div>
+  <div class="md:tw-col-span-3">
+    <label for="f-cat" class="tw-mb-1 tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">categoría</label>
+    <select id="f-cat" name="cat" class="tw-block tw-w-full tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-3 tw-py-2 tw-text-sm">
+      <option value="">todas</option>
+      {% for category in categories %}<option value="{{ category.pk }}"{% if category_id == category.pk|stringformat:"d" %} selected{% endif %}>{{ category }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="md:tw-col-span-2">
+    <label for="f-estado" class="tw-mb-1 tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">estado</label>
+    <select id="f-estado" name="estado" class="tw-block tw-w-full tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-3 tw-py-2 tw-text-sm">
+      <option value="">todos</option>
+      <option value="activos"{% if state == "activos" %} selected{% endif %}>activos</option>
+      <option value="inactivos"{% if state == "inactivos" %} selected{% endif %}>inactivos</option>
+    </select>
+  </div>
+  <div class="tw-flex tw-gap-2 md:tw-col-span-2">
+    <button type="submit" class="btn-primary" style="width:auto;">filtrar</button>
+    {% if query or category_id or state %}<a href="{% url 'backoffice:product_list' %}" class="btn-secondary">limpiar</a>{% endif %}
+  </div>
+</form>
+
+{% if page.object_list %}
+<div class="tw-overflow-x-auto tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white">
+  <table class="tw-w-full tw-border-collapse tw-text-sm">
+    <thead class="tw-bg-cream tw-text-left tw-text-xs tw-uppercase tw-tracking-wider">
+      <tr>
+        <th class="tw-px-4 tw-py-3">producto</th>
+        <th class="tw-hidden tw-px-4 tw-py-3 md:tw-table-cell">categoría</th>
+        <th class="tw-px-4 tw-py-3 tw-text-right">precio</th>
+        <th class="tw-px-4 tw-py-3 tw-text-right">stock</th>
+        <th class="tw-px-4 tw-py-3">estado</th>
+        <th class="tw-px-4 tw-py-3"><span class="sr-only">acciones</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for product in page %}
+      <tr class="tw-border-0 tw-border-t tw-border-solid tw-border-ink/10 {% if not product.is_active %}tw-text-ink/50{% endif %}">
+        <td class="tw-px-4 tw-py-3">
+          <div class="tw-flex tw-items-center tw-gap-3">
+            {% with img=product.primary_image %}
+            {% if img %}<img src="{{ img.image.url }}" alt="" class="tw-h-12 tw-w-12 tw-flex-none tw-rounded-lg tw-object-cover" loading="lazy" />{% else %}<span class="tw-flex tw-h-12 tw-w-12 tw-flex-none tw-items-center tw-justify-center tw-rounded-lg tw-bg-sand tw-text-xs">sin foto</span>{% endif %}
+            {% endwith %}
+            <div><b>{{ product.name }}</b><br /><small>{{ product.variant_count }} variante{{ product.variant_count|pluralize }}</small></div>
+          </div>
+        </td>
+        <td class="tw-hidden tw-px-4 tw-py-3 md:tw-table-cell">{{ product.category }}</td>
+        <td class="tw-px-4 tw-py-3 tw-text-right">${{ product.base_price|floatformat:"2g" }}</td>
+        <td class="tw-px-4 tw-py-3 tw-text-right">
+          {% with stock=product.stock|default:0 %}
+          <b class="{% if stock == 0 %}tw-text-red-700{% elif stock <= product.low_stock_threshold %}tw-text-amber-700{% endif %}">{{ stock }}</b>
+          {% endwith %}
+        </td>
+        <td class="tw-px-4 tw-py-3">{% include "panel/_state_pill.html" with on=product.is_active %}</td>
+        <td class="tw-px-4 tw-py-3">
+          <div class="tw-flex tw-items-center tw-justify-end tw-gap-3">
+            <a href="{% url 'backoffice:product_edit' product.pk %}" class="link-action">editar</a>
+            {% if product.is_active %}<a href="{% url 'backoffice:preview_start' %}?next={{ product.get_absolute_url|urlencode }}" class="link-action" target="_blank" rel="noopener">ver</a>{% endif %}
+            <form method="post" action="{% url 'backoffice:product_toggle' product.pk %}">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+              <button type="submit" class="link-action">{% if product.is_active %}desactivar{% else %}activar{% endif %}</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "panel/_pagination.html" %}
+{% else %}
+<div class="tw-rounded-2xl tw-border tw-border-dashed tw-border-ink/30 tw-p-8 tw-text-center"><p class="tw-m-0">No hay productos con esos filtros.</p></div>
+{% endif %}
+{% endblock %}

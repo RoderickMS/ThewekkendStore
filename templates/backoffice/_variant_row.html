@@ -1,0 +1,26 @@
+{# Una variante del formset (también sirve de plantilla para filas nuevas). #}
+<div class="tw-rounded-xl tw-border tw-border-solid tw-p-4 {% if vf.errors %}tw-border-red-300 tw-bg-red-50/40{% else %}tw-border-ink/10{% endif %}">
+  {% for hidden in vf.hidden_fields %}{{ hidden }}{% endfor %}
+  {% for error in vf.non_field_errors %}<p class="tw-m-0 tw-mb-2 tw-text-sm tw-text-red-700" role="alert">{{ error }}</p>{% endfor %}
+  <div class="tw-grid tw-gap-3 md:tw-grid-cols-12">
+    <div class="md:tw-col-span-3">{% with field=vf.sku %}{% include "panel/_field.html" %}{% endwith %}</div>
+    <div class="md:tw-col-span-3">{% with field=vf.attribute_name %}{% include "panel/_field.html" %}{% endwith %}</div>
+    <div class="md:tw-col-span-3">{% with field=vf.attribute_value %}{% include "panel/_field.html" %}{% endwith %}</div>
+    <div class="md:tw-col-span-3">{% with field=vf.price_override %}{% include "panel/_field.html" %}{% endwith %}</div>
+    <div class="md:tw-col-span-3">
+      {% if vf.instance.pk %}
+      <span class="tw-mb-1 tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">stock actual</span>
+      <div class="tw-flex tw-items-center tw-gap-3">
+        <b class="tw-text-lg {% if vf.instance.stock_quantity == 0 %}tw-text-red-700{% elif vf.instance.is_low_stock %}tw-text-amber-700{% endif %}">{{ vf.instance.stock_quantity }}</b>
+        <a href="{% url 'backoffice:movement_create' %}?variante={{ vf.instance.pk }}&amp;next={{ request.get_full_path|urlencode }}" class="link-action">movimiento</a>
+      </div>
+      {% for error in vf.initial_stock.errors %}<p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-red-700" role="alert">{{ error }}</p>{% endfor %}
+      {% else %}
+      {% with field=vf.initial_stock %}{% include "panel/_field.html" %}{% endwith %}
+      {% endif %}
+    </div>
+    <div class="md:tw-col-span-5">{% with field=vf.image %}{% include "panel/_field.html" %}{% endwith %}</div>
+    <div class="md:tw-col-span-4 md:tw-pt-6">{% with field=vf.is_active %}{% include "panel/_field.html" %}{% endwith %}</div>
+    <div class="md:tw-col-span-12">{% with field=vf.description_override %}{% include "panel/_field.html" %}{% endwith %}</div>
+  </div>
+</div>

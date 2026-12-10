@@ -1,0 +1,47 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}empaques de regalo — panel administrativo{% endblock %}
+
+{% block panel_content %}
+<div class="tw-mb-6 tw-flex tw-flex-wrap tw-items-end tw-justify-between tw-gap-4">
+  <div>
+    <h1 class="tw-mb-1">empaques de regalo</h1>
+    <p class="search-note tw-m-0">Opciones que el cliente puede elegir en el checkout. Su costo se suma al total del pedido.</p>
+  </div>
+  <a href="{% url 'giftwrap_panel:create' %}" class="btn-primary" style="width:auto;">+ nuevo empaque</a>
+</div>
+
+{% if options %}
+<div class="tw-grid tw-gap-4 sm:tw-grid-cols-2 lg:tw-grid-cols-3">
+  {% for option in options %}
+  <article class="tw-flex tw-flex-col tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-shadow-sm {% if not option.is_active %}tw-opacity-60{% endif %}">
+    <div class="tw-flex tw-items-start tw-justify-between tw-gap-3">
+      <h2 class="tw-m-0 tw-text-base">🎁 {{ option.name }}</h2>
+      <span class="tw-whitespace-nowrap tw-text-lg tw-font-semibold">{% if option.price %}${{ option.price|floatformat:"2g" }}{% else %}gratis{% endif %}</span>
+    </div>
+    {% if option.description %}<p class="tw-mb-0 tw-mt-2 tw-text-sm tw-text-ink/70">{{ option.description }}</p>{% endif %}
+    <div class="tw-mt-3 tw-flex tw-flex-wrap tw-gap-2 tw-text-xs">
+      {% if option.is_active %}
+      <span class="tw-rounded-full tw-bg-emerald-100 tw-px-3 tw-py-1 tw-text-emerald-800">activo</span>
+      {% else %}
+      <span class="tw-rounded-full tw-bg-stone-200 tw-px-3 tw-py-1 tw-text-stone-700">inactivo</span>
+      {% endif %}
+      <span class="tw-rounded-full tw-bg-sand tw-px-3 tw-py-1">{% if option.allows_message %}con tarjeta de mensaje{% else %}sin mensaje{% endif %}</span>
+      <span class="tw-rounded-full tw-bg-sand tw-px-3 tw-py-1">{{ option.order_count }} pedido{{ option.order_count|pluralize }}</span>
+    </div>
+    <div class="tw-mt-auto tw-flex tw-items-center tw-gap-4 tw-pt-4">
+      <a href="{% url 'giftwrap_panel:edit' option.pk %}" class="link-action">editar</a>
+      <form method="post" action="{% url 'giftwrap_panel:toggle' option.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="link-action">{% if option.is_active %}desactivar{% else %}activar{% endif %}</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="tw-rounded-2xl tw-border tw-border-dashed tw-border-ink/30 tw-p-8 tw-text-center">
+  <p class="tw-m-0">Todavía no hay empaques. Crea uno para que los clientes puedan enviar sus pedidos como regalo.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -30,7 +30,7 @@
       <tbody>
         {% for order in page_obj %}
         <tr>
-          <td><a href="{% url 'orders_panel:detail' order.number %}"><b>{{ order.number }}</b></a></td>
+          <td><a href="{% url 'orders_panel:detail' order.number %}"><b>{{ order.number }}</b></a>{% if order.is_gift %} <span title="Lleva empaque de regalo: {{ order.gift_wrap_name }}" class="tw-ml-1 tw-rounded-full tw-bg-sand tw-px-2 tw-py-0.5 tw-text-[10px]">🎁 regalo</span>{% endif %}{% if order.shipping_zone_name %}<br /><small>{{ order.shipping_zone_name|lower }}</small>{% endif %}</td>
           <td>{{ order.user }}<br /><small>{{ order.user.email }}</small></td>
           <td>{{ order.created_at|date:"d/m/Y H:i" }}</td>
           <td>{% include "orders/_status.html" %}</td>

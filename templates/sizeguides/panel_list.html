@@ -1,0 +1,43 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}guías de tallas — panel administrativo{% endblock %}
+
+{% block panel_content %}
+<div class="tw-mb-6 tw-flex tw-flex-wrap tw-items-end tw-justify-between tw-gap-4">
+  <div>
+    <h1 class="tw-mb-1">guías de tallas y medidas</h1>
+    <p class="search-note tw-m-0">Cada guía se muestra en los productos de su categoría y de sus subcategorías. Si una subcategoría tiene guía propia, se usa la más específica.</p>
+  </div>
+  <a href="{% url 'sizeguides_panel:create' %}" class="btn-primary" style="width:auto;">+ nueva guía</a>
+</div>
+
+<div class="tw-grid tw-gap-5 lg:tw-grid-cols-2">
+  {% for guide in guides %}
+  <article class="tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-shadow-sm {% if not guide.is_active %}tw-opacity-60{% endif %}">
+    <header class="tw-mb-3 tw-flex tw-flex-wrap tw-items-start tw-justify-between tw-gap-3">
+      <div>
+        <h2 class="tw-m-0 tw-text-base">{{ guide.name }}</h2>
+        <p class="tw-m-0 tw-mt-1 tw-text-xs tw-uppercase tw-tracking-wider tw-text-ink/60">{{ guide.category }} · {{ guide.entry_count }} medida{{ guide.entry_count|pluralize }}</p>
+      </div>
+      {% if guide.is_active %}
+      <span class="tw-rounded-full tw-bg-emerald-100 tw-px-3 tw-py-1 tw-text-xs tw-text-emerald-800">activa</span>
+      {% else %}
+      <span class="tw-rounded-full tw-bg-stone-200 tw-px-3 tw-py-1 tw-text-xs tw-text-stone-700">inactiva</span>
+      {% endif %}
+    </header>
+    {% if guide.table.rows %}{% include "sizeguides/_table.html" with table=guide.table %}{% endif %}
+    <div class="tw-mt-4 tw-flex tw-items-center tw-gap-4">
+      <a href="{% url 'sizeguides_panel:edit' guide.pk %}" class="link-action">editar</a>
+      <form method="post" action="{% url 'sizeguides_panel:toggle' guide.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="link-action">{% if guide.is_active %}desactivar{% else %}activar{% endif %}</button>
+      </form>
+    </div>
+  </article>
+  {% empty %}
+  <div class="tw-rounded-2xl tw-border tw-border-dashed tw-border-ink/30 tw-p-8 tw-text-center lg:tw-col-span-2">
+    <p class="tw-m-0">Todavía no hay guías. Crea una para mostrar tallas o presentaciones en la ficha de los productos.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

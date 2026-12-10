@@ -1,0 +1,32 @@
+{# Una fila del formset de medidas (también sirve de plantilla para filas nuevas). #}
+<div class="tw-grid tw-grid-cols-2 tw-gap-3 tw-rounded-xl tw-border tw-border-solid tw-p-3 md:tw-grid-cols-12 md:tw-items-start md:tw-border-0 md:tw-p-1 {% if entry.errors %}tw-border-red-300 tw-bg-red-50/40{% else %}tw-border-ink/10{% endif %}">
+  {% for hidden in entry.hidden_fields %}{{ hidden }}{% endfor %}
+  <div class="tw-col-span-2 md:tw-col-span-3">
+    <label class="tw-text-xs md:tw-sr-only" for="{{ entry.size_label.id_for_label }}">talla o presentación</label>
+    {{ entry.size_label }}
+    {% for error in entry.size_label.errors %}<p class="tw-m-0 tw-mt-1 tw-text-xs tw-text-red-700">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="tw-col-span-2 md:tw-col-span-3">
+    <label class="tw-text-xs md:tw-sr-only" for="{{ entry.dimension.id_for_label }}">medida</label>
+    {{ entry.dimension }}
+    {% for error in entry.dimension.errors %}<p class="tw-m-0 tw-mt-1 tw-text-xs tw-text-red-700">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="md:tw-col-span-2">
+    <label class="tw-text-xs md:tw-sr-only" for="{{ entry.value.id_for_label }}">valor</label>
+    {{ entry.value }}
+    {% for error in entry.value.errors %}<p class="tw-m-0 tw-mt-1 tw-text-xs tw-text-red-700">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="md:tw-col-span-2">
+    <label class="tw-text-xs md:tw-sr-only" for="{{ entry.unit.id_for_label }}">unidad</label>
+    {{ entry.unit }}
+    {% for error in entry.unit.errors %}<p class="tw-m-0 tw-mt-1 tw-text-xs tw-text-red-700">{{ error }}</p>{% endfor %}
+  </div>
+  <div class="md:tw-col-span-1">
+    <label class="tw-text-xs md:tw-sr-only" for="{{ entry.order.id_for_label }}">orden</label>
+    {{ entry.order }}
+  </div>
+  <div class="tw-flex tw-items-center tw-gap-2 md:tw-col-span-1 md:tw-justify-center md:tw-pt-2">
+    {% if entry.DELETE %}{{ entry.DELETE }}<label class="tw-text-xs md:tw-sr-only" for="{{ entry.DELETE.id_for_label }}">quitar fila</label>{% endif %}
+  </div>
+  {% for error in entry.non_field_errors %}<p class="tw-col-span-2 tw-m-0 tw-text-xs tw-text-red-700 md:tw-col-span-12">{{ error }}</p>{% endfor %}
+</div>

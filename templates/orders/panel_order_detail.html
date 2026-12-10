@@ -59,7 +59,16 @@
           {{ order.shipping_address|linebreaksbr }}
           {% if order.shipping_phone %}<br />{{ order.shipping_phone }}{% endif %}
         </p>
+        {% if order.shipping_zone_name %}
+        <p class="tw-mt-3 tw-inline-flex tw-items-center tw-gap-2 tw-rounded-full tw-bg-sand tw-px-3 tw-py-1 tw-text-xs">
+          zona: <b>{{ order.shipping_zone_name }}</b> · {% if order.shipping_cost %}${{ order.shipping_cost|floatformat:"2g" }}{% else %}envío gratis{% endif %}
+        </p>
+        {% endif %}
       </div>
+
+      {% if order.is_gift %}
+      {% include "orders/_gift_box.html" %}
+      {% endif %}
 
       <div class="account-section">
         <h2>pago</h2>

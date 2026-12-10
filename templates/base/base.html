@@ -6,10 +6,27 @@
   <meta name="theme-color" content="#49322a" />
   <meta name="description" content="{% block meta_description %}The Weekend Store — comercio electrónico con catálogo, inventario y pedidos reales, con la estética editorial de Rhode.{% endblock %}" />
   <title>{% block title %}the weekend store{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261202" />
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261210" />
+  {# Etapa 5: Tailwind CSS. Prefijo `tw-` y sin "preflight" para no alterar la hoja de estilos original. #}
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+  <script>
+    tailwind.config = {
+      prefix: "tw-",
+      corePlugins: { preflight: false },
+      theme: {
+        extend: {
+          colors: { ink: "#2f211d", cocoa: "#49322a", cream: "#f4f1ef", paper: "#f7f5f3", sand: "#e9e2dd" },
+          fontFamily: { display: ['"Rhode Display"', "serif"], sans: ['"Rhode Sans"', '"Helvetica Neue"', "sans-serif"] },
+        },
+      },
+    };
+  </script>
   {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body{% if admin_area %} class="is-admin-area"{% elif store_preview %} class="has-preview-bar"{% endif %}>
+  {% if admin_area %}
+  {% include "panel/_admin_header.html" %}
+  {% else %}
   <div class="announcement">
     <div class="marquee">
       {% for i in "12" %}
@@ -37,11 +54,12 @@
           </button>
           <div class="account-menu-panel" role="menu">
             {% if user.is_admin_role %}
-              <a href="{% url 'catalog:panel_home' %}" role="menuitem">panel</a>
+              <a href="{% url 'backoffice:preview_stop' %}" role="menuitem">volver al panel</a>
             {% else %}
               <a href="{% url 'accounts:profile' %}" role="menuitem">mi perfil</a>
               <a href="{% url 'orders:list' %}" role="menuitem">mis pedidos</a>
               <a href="{% url 'wishlist:list' %}" role="menuitem">favoritos</a>
+              <a href="{% url 'coupons:wallet' %}" role="menuitem">mis cupones</a>
             {% endif %}
             <form action="{% url 'accounts:logout' %}" method="post">{% csrf_token %}<button type="submit" role="menuitem">cerrar sesión</button></form>
           </div>
@@ -53,6 +71,7 @@
       <a href="{% url 'carts:detail' %}">carrito ({{ cart_count }})</a>
     </nav>
   </header>
+  {% endif %}
 
   {% if messages %}
     <ul class="messages site-messages" role="status" aria-live="polite">
@@ -64,6 +83,11 @@
 
   {% block content %}{% endblock %}
 
+  {% if admin_area %}
+  <footer class="tw-border-0 tw-border-t tw-border-solid tw-border-ink/10 tw-py-6 tw-text-center tw-text-[11px] tw-uppercase tw-tracking-wider tw-text-ink/50">
+    the weekend store · panel administrativo · <a href="/admin/" class="tw-underline">admin de django</a>
+  </footer>
+  {% else %}
   <footer class="footer">
     <div class="newsletter">
       <p>únete a la comunidad</p>
@@ -87,11 +111,12 @@
         <p>cuenta</p>
         {% if user.is_authenticated %}
           {% if user.is_admin_role %}
-            <a href="{% url 'catalog:panel_home' %}">panel administrativo</a>
+            <a href="{% url 'backoffice:preview_stop' %}">volver al panel</a>
           {% else %}
             <a href="{% url 'accounts:profile' %}">mi perfil</a>
             <a href="{% url 'orders:list' %}">mis pedidos</a>
             <a href="{% url 'wishlist:list' %}">favoritos</a>
+            <a href="{% url 'coupons:wallet' %}">mis cupones</a>
           {% endif %}
           <form action="{% url 'accounts:logout' %}" method="post">{% csrf_token %}<button type="submit">cerrar sesión</button></form>
         {% else %}
@@ -112,6 +137,9 @@
     </div>
     <div class="footer-wordmark">the weekend store</div>
   </footer>
+  {% endif %}
+
+  {% if store_preview %}{% include "panel/_preview_bar.html" %}{% endif %}
 
   <div class="overlay" data-overlay></div>
 
@@ -128,11 +156,12 @@
       {% if compare_count %}<a href="{% url 'catalog:compare' %}" data-close-panel>comparar <span>({{ compare_count }})</span></a>{% endif %}
       {% if user.is_authenticated %}
         {% if user.is_admin_role %}
-          <a href="{% url 'catalog:panel_home' %}" data-close-panel>panel admin <span>·</span></a>
+          <a href="{% url 'backoffice:preview_stop' %}" data-close-panel>volver al panel <span>·</span></a>
         {% else %}
           <a href="{% url 'accounts:profile' %}" data-close-panel>mi cuenta <span>·</span></a>
           <a href="{% url 'orders:list' %}" data-close-panel>mis pedidos <span>·</span></a>
           <a href="{% url 'wishlist:list' %}" data-close-panel>favoritos <span>·</span></a>
+          <a href="{% url 'coupons:wallet' %}" data-close-panel>mis cupones <span>·</span></a>
         {% endif %}
         <form action="{% url 'accounts:logout' %}" method="post">{% csrf_token %}<button type="submit" data-close-panel>cerrar sesión <span>·</span></button></form>
       {% else %}

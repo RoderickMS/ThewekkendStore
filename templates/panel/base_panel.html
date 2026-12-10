@@ -1,0 +1,29 @@
+{% extends "base/base.html" %}
+{# Etapa 5: base de las pantallas del panel propio, maquetadas con Tailwind CSS (prefijo tw-). #}
+
+{% block content %}
+<div class="panel-admin wide">
+  <p class="breadcrumbs"><a href="{% url 'catalog:panel_home' %}">← panel</a></p>
+
+  <nav aria-label="Secciones del panel" class="tw-mb-8 tw-space-y-2 tw-text-xs tw-uppercase tw-tracking-wider">
+    <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+      <span class="tw-w-20 tw-text-[10px] tw-text-ink/50">tienda</span>
+      <a href="{% url 'orders_panel:list' %}" class="tw-rounded-full tw-border tw-border-solid tw-border-ink/20 tw-px-4 tw-py-2 hover:tw-border-ink">pedidos</a>
+      {% url 'backoffice:product_list' as u %}{% include "panel/_nav_pill.html" with url=u key="products" label="productos" %}
+      {% url 'backoffice:category_list' as u %}{% include "panel/_nav_pill.html" with url=u key="categories" label="categorías" %}
+      {% url 'backoffice:movement_list' as u %}{% include "panel/_nav_pill.html" with url=u key="inventory" label="inventario" %}
+      {% url 'backoffice:coupon_list' as u %}{% include "panel/_nav_pill.html" with url=u key="coupons" label="cupones" %}
+      {% url 'backoffice:review_list' as u %}{% include "panel/_nav_pill.html" with url=u key="reviews" label="reseñas" %}
+    </div>
+    <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+      <span class="tw-w-20 tw-text-[10px] tw-text-ink/50">etapa 5</span>
+      {% url 'shipping_panel:list' as u %}{% include "panel/_nav_pill.html" with url=u key="shipping" label="zonas de envío" %}
+      {% url 'giftwrap_panel:list' as u %}{% include "panel/_nav_pill.html" with url=u key="giftwrap" label="empaques de regalo" %}
+      {% url 'questions_panel:list' as u %}{% include "panel/_nav_pill.html" with url=u key="questions" label="preguntas" badge=pending_questions_count %}
+      {% url 'sizeguides_panel:list' as u %}{% include "panel/_nav_pill.html" with url=u key="sizeguides" label="guías de tallas" %}
+    </div>
+  </nav>
+
+  {% block panel_content %}{% endblock %}
+</div>
+{% endblock %}

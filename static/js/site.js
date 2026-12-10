@@ -276,4 +276,90 @@
     tick();
     setInterval(tick, 1000);
   }
+
+  // Etapa 5: resumen del checkout en vivo (envío por zona + empaque de regalo).
+  // Solo actualiza lo que se ve: el total real lo recalcula el servidor.
+  const summary = document.querySelector("[data-checkout-summary]");
+  if (summary) {
+    const money = (value) => {
+      const [int, dec] = Math.abs(value).toFixed(2).split(".");
+      return "$" + int.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + dec;
+    };
+    const merchandise = parseFloat(summary.dataset.merchandise) || 0;
+    const message = document.querySelector("[data-gift-message]");
+    const counter = document.querySelector("[data-gift-message-count]");
+    const hint = document.querySelector("[data-gift-message-hint]");
+    const set = (selector, text) => summary.querySelectorAll(selector).forEach((el) => { el.textContent = text; });
+
+    const refresh = () => {
+      const zone = document.querySelector("input[name='shipping_zone']:checked");
+      const wrap = document.querySelector("input[name='gift_wrap']:checked");
+      let shipping = 0;
+      if (zone) {
+        const freeOver = parseFloat(zone.dataset.freeOver);
+        shipping = !Number.isNaN(freeOver) && merchandise >= freeOver ? 0 : parseFloat(zone.dataset.rate) || 0;
+        set("[data-sum-shipping]", shipping ? money(shipping) : "gratis");
+        set("[data-sum-zone-name]", `(${zone.dataset.name})`);
+      }
+      const gift = wrap && wrap.value ? parseFloat(wrap.dataset.price) || 0 : 0;
+      summary.querySelectorAll("[data-sum-gift-row]").forEach((el) => { el.hidden = !(wrap && wrap.value); });
+      if (wrap && wrap.value) {
+        set("[data-sum-gift]", money(gift));
+        set("[data-sum-gift-name]", `(${wrap.dataset.name})`);
+      }
+      set("[data-sum-total]", money(merchandise + shipping + gift));
+
+      if (message) {
+        const allows = Boolean(wrap && wrap.value && wrap.dataset.allowsMessage === "true");
+        message.disabled = !allows;
+        if (hint) {
+          hint.textContent = !(wrap && wrap.value)
+            ? "Elige un empaque para escribir un mensaje."
+            : allows ? "Se imprimirá en una tarjeta dentro del empaque." : "Este empaque no incluye tarjeta.";
+        }
+      }
+    };
+
+    document.querySelectorAll("input[name='shipping_zone'], input[name='gift_wrap']").forEach((input) => {
+      input.addEventListener("change", refresh);
+    });
+    if (message && counter) {
+      const count = () => { counter.textContent = message.value.length; };
+      message.addEventListener("input", count);
+      count();
+    }
+    refresh();
+  }
+
+  // Extra: copiar el código de un cupón guardado («mis cupones»).
+  document.querySelectorAll("[data-copy]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const label = button.querySelector("[data-copy-label]");
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy);
+        if (label) label.textContent = "¡copiado!";
+      } catch (error) {
+        if (label) label.textContent = "selecciónalo y copia";
+      }
+      if (label) setTimeout(() => { label.textContent = "copiar"; }, 1800);
+    });
+  });
+
+  // Etapa 5: filas dinámicas de los formsets del panel (guías de tallas).
+  document.querySelectorAll("[data-formset]").forEach((formset) => {
+    const prefix = formset.dataset.formset;
+    const total = formset.querySelector(`input[name='${prefix}-TOTAL_FORMS']`);
+    const template = formset.querySelector("template[data-formset-empty]");
+    const body = formset.querySelector("[data-formset-body]");
+    const add = formset.querySelector("[data-formset-add]");
+    if (!total || !template || !body || !add) return;
+    add.addEventListener("click", () => {
+      const index = parseInt(total.value, 10) || 0;
+      const html = template.innerHTML.replace(/__prefix__/g, String(index));
+      body.insertAdjacentHTML("beforeend", html);
+      total.value = String(index + 1);
+      const first = body.lastElementChild && body.lastElementChild.querySelector("input:not([type='hidden'])");
+      if (first) first.focus();
+    });
+  });
 })();

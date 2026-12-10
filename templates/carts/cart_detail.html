@@ -64,6 +64,28 @@
              autocomplete="off" autocapitalize="characters" required />
       <button type="submit" class="btn-secondary">aplicar</button>
     </form>
+    {% if wallet_coupons %}
+    {# Extra: cupones guardados en «mis cupones», listos para usar sin escribir el código #}
+    <div class="tw-mt-4">
+      <p class="eyebrow tw-mb-2">tus cupones guardados</p>
+      <div class="tw-flex tw-flex-wrap tw-gap-2">
+        {% for saved in wallet_coupons %}
+        <form method="post" action="{% url 'carts:coupon_apply' %}">
+          {% csrf_token %}
+          <input type="hidden" name="code" value="{{ saved.coupon.code }}" />
+          <button type="submit" title="Aplicar {{ saved.coupon.code }}{% if saved.coupon.min_order_total %} · compra mínima ${{ saved.coupon.min_order_total|floatformat:'2g' }}{% endif %}"
+                  class="tw-inline-flex tw-cursor-pointer tw-items-center tw-gap-2 tw-rounded-lg tw-border tw-border-dashed tw-border-cocoa/50 tw-bg-white tw-px-3 tw-py-2 tw-text-xs hover:tw-border-cocoa hover:tw-bg-cream">
+            <b class="tw-tracking-wider">{{ saved.coupon.code }}</b>
+            <span class="tw-text-ink/70">{{ saved.coupon.label }}</span>
+            <span class="tw-font-semibold tw-uppercase">usar</span>
+          </button>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+    {% elif user.is_authenticated and not user.is_admin_role %}
+    <p class="search-note tw-mt-3">¿Encontraste un cupón y no lo quieres usar todavía? Guárdalo en <a href="{% url 'coupons:wallet' %}" style="text-decoration:underline;">mis cupones</a>.</p>
+    {% endif %}
     {% endif %}
   </div>
 

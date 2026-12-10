@@ -8,6 +8,7 @@ pedido, para que el total nunca quede incoherente (T06).
 """
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -81,3 +82,24 @@ class Coupon(models.Model):
         if self.discount_type == self.DiscountType.PERCENT:
             return f"{self.value.normalize():f}% de descuento"
         return f"${self.value:.2f} de descuento"
+
+
+class SavedCoupon(models.Model):
+    """Extra: cupón que el cliente canjeó y guardó en «mis cupones» para usarlo
+    después. Guardarlo no aparta ni consume usos: las reglas se validan igual
+    al aplicarlo en el carrito y al crear el pedido."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="saved_coupons", on_delete=models.CASCADE, verbose_name="cliente"
+    )
+    coupon = models.ForeignKey(Coupon, related_name="saved_by", on_delete=models.CASCADE, verbose_name="cupón")
+    saved_at = models.DateTimeField(auto_now_add=True, verbose_name="guardado el")
+
+    class Meta:
+        verbose_name = "cupón guardado"
+        verbose_name_plural = "cupones guardados"
+        ordering = ["-saved_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "coupon"], name="unique_saved_coupon_per_user")]
+
+    def __str__(self):
+        return f"{self.user} · {self.coupon.code}"

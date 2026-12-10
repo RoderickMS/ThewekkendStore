@@ -1,10 +1,11 @@
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.views import LoginView, LogoutView
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.urls import reverse_lazy
 from django.views.generic import CreateView
 
+from apps.backoffice.preview import is_admin, stop_preview
 from apps.carts.services import merge_guest_cart_into_user
 
 from .permissions import customer_required
@@ -21,7 +22,14 @@ class WeekendStoreLoginView(LoginView):
         guest_session_key = self.request.session.session_key
         response = super().form_valid(form)
         merge_guest_cart_into_user(guest_session_key, self.request.user)
+        stop_preview(self.request)
         return response
+
+    def get_default_redirect_url(self):
+        # Sin `?next=`, el administrador entra a su panel y el cliente a la tienda.
+        if is_admin(self.request.user):
+            return resolve_url("catalog:panel_home")
+        return super().get_default_redirect_url()
 
 
 class WeekendStoreLogoutView(LogoutView):

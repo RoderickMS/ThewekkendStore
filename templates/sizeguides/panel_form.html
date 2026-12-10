@@ -1,0 +1,57 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}{% if guide %}editar guía{% else %}nueva guía{% endif %} — panel administrativo{% endblock %}
+
+{% block panel_content %}
+<h1 class="tw-mb-2">{% if guide %}editar guía: {{ guide.name }}{% else %}nueva guía de tallas{% endif %}</h1>
+<p class="search-note tw-mb-6">Registra una fila por cada combinación de talla (o presentación) y medida. Ej.: «30 ml · Contenido · 30 · ml». Cada medida debe usar siempre la misma unidad.</p>
+
+<form method="post" class="tw-space-y-6">
+  {% csrf_token %}
+  <section class="tw-grid tw-gap-5 tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-6 tw-shadow-sm md:tw-grid-cols-2">
+    {% if form.non_field_errors %}
+    <div class="tw-rounded-lg tw-bg-red-50 tw-px-4 tw-py-3 tw-text-sm tw-text-red-700 md:tw-col-span-2" role="alert">
+      {% for error in form.non_field_errors %}<p class="tw-m-0">{{ error }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% with field=form.name %}{% include "panel/_field.html" %}{% endwith %}
+    {% with field=form.category %}{% include "panel/_field.html" %}{% endwith %}
+    <div class="md:tw-col-span-2">{% with field=form.description %}{% include "panel/_field.html" %}{% endwith %}</div>
+    <div class="md:tw-col-span-2">{% with field=form.is_active %}{% include "panel/_field.html" %}{% endwith %}</div>
+  </section>
+
+  <section class="tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-6 tw-shadow-sm" data-formset="{{ formset.prefix }}">
+    <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3">
+      <h2 class="tw-m-0 tw-text-base">medidas</h2>
+      <button type="button" class="btn-secondary" data-formset-add>+ agregar fila</button>
+    </div>
+    {{ formset.management_form }}
+    {% if formset.non_form_errors %}
+    <div class="tw-mb-4 tw-rounded-lg tw-bg-red-50 tw-px-4 tw-py-3 tw-text-sm tw-text-red-700" role="alert">
+      {% for error in formset.non_form_errors %}<p class="tw-m-0">{{ error }}</p>{% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="tw-hidden tw-grid-cols-12 tw-gap-3 tw-px-1 tw-pb-2 tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider md:tw-grid">
+      <span class="tw-col-span-3">talla o presentación</span>
+      <span class="tw-col-span-3">medida</span>
+      <span class="tw-col-span-2">valor</span>
+      <span class="tw-col-span-2">unidad</span>
+      <span class="tw-col-span-1">orden</span>
+      <span class="tw-col-span-1 tw-text-center">quitar</span>
+    </div>
+
+    <div class="tw-space-y-3" data-formset-body>
+      {% for entry in formset %}
+        {% include "sizeguides/_entry_row.html" with entry=entry %}
+      {% endfor %}
+    </div>
+    <template data-formset-empty>{% include "sizeguides/_entry_row.html" with entry=formset.empty_form %}</template>
+  </section>
+
+  <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-3">
+    <button type="submit" class="btn-primary" style="width:auto;">guardar guía</button>
+    <a href="{% url 'sizeguides_panel:list' %}" class="btn-secondary">cancelar</a>
+  </div>
+</form>
+{% endblock %}

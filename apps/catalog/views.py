@@ -8,8 +8,12 @@ from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import admin_required
+from apps.backoffice.preview import is_admin, preview_active
 from apps.inventory.services import get_available_stock
 from apps.orders.dashboard import build_dashboard
+from apps.questions.forms import QuestionForm
+from apps.questions.models import ProductQuestion
+from apps.sizeguides.services import table_for_product
 from apps.reviews.forms import ReviewForm
 from apps.reviews.models import Review
 from apps.reviews.services import can_review, rating_summary
@@ -66,6 +70,9 @@ def _listing_context(request, products, *, root=None, page_size=SHOP_PAGE_SIZE):
 def home(request):
     """Vitrina principal, con el mismo lenguaje visual de Rhode: hero,
     rail de productos, manifiesto, spotlights, rutina y footer."""
+    # El administrador entra al panel; la tienda la ve solo en «vista de cliente».
+    if is_admin(request.user) and not preview_active(request):
+        return redirect("catalog:panel_home")
     featured_products = (
         base_products()
         .select_related("category")
@@ -176,6 +183,17 @@ def product_detail(request, slug):
             "is_favorite": is_customer
             and WishlistItem.objects.filter(user=user, product=product).exists(),
             "in_compare": product.pk in compare.get_ids(request),
+            # Etapa 5: guía de tallas (módulo 4) y preguntas aprobadas (módulo 3)
+            "size_table": table_for_product(product, variants),
+            "questions": product.questions.filter(status=ProductQuestion.Status.APPROVED)
+            .select_related("user")
+            .order_by("-created_at")[:30],
+            "my_pending_questions": product.questions.filter(
+                user=user, status=ProductQuestion.Status.PENDING
+            ).order_by("-created_at")
+            if is_customer
+            else [],
+            "question_form": QuestionForm() if is_customer else None,
         },
     )
 
