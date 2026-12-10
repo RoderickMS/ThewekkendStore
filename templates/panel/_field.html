@@ -1,0 +1,19 @@
+{# Campo de formulario con Tailwind: etiqueta, ayuda y errores del servidor. #}
+{% if field.is_hidden %}{{ field }}{% elif field.widget_type == 'checkbox' %}
+<div class="tw-flex tw-items-start tw-gap-3 tw-py-1">
+  {{ field }}
+  <div>
+    <label for="{{ field.id_for_label }}" class="tw-text-sm tw-font-medium">{{ field.label }}</label>
+    {% if field.help_text %}<p class="tw-m-0 tw-text-xs tw-text-ink/60">{{ field.help_text }}</p>{% endif %}
+  </div>
+</div>
+{% else %}
+<div>
+  <label for="{{ field.id_for_label }}" class="tw-mb-1 tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">
+    {{ field.label }}{% if field.field.required %} <span class="tw-text-red-600" aria-hidden="true">*</span>{% endif %}
+  </label>
+  {{ field }}
+  {% if field.help_text %}<p class="tw-m-0 tw-mt-1 tw-text-xs tw-text-ink/60">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-red-700" role="alert">{{ error }}</p>{% endfor %}
+</div>
+{% endif %}

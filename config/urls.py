@@ -15,6 +15,15 @@ urlpatterns = [
     # Panel administrativo (M19, M21). Van antes que catalog, que define /panel/.
     path("panel/pedidos/", include("apps.orders.panel_urls")),
     path("panel/stock/", include("apps.inventory.urls")),
+    # Etapa 5: preguntas (cliente) y panel de envíos, empaques, preguntas y guías
+    path("preguntas/", include("apps.questions.urls")),
+    path("mis-cupones/", include("apps.coupons.urls")),  # extra: billetera de cupones
+    path("panel/envios/", include("apps.shipping.panel_urls")),
+    path("panel/empaques/", include("apps.giftwrap.panel_urls")),
+    path("panel/preguntas/", include("apps.questions.panel_urls")),
+    path("panel/guias/", include("apps.sizeguides.panel_urls")),
+    # Panel propio de catálogo, inventario, cupones y reseñas (reemplaza el uso diario de /admin/)
+    path("panel/", include("apps.backoffice.urls")),
     path("", include("apps.catalog.urls")),
 ]
 

@@ -1,0 +1,68 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}inventario — panel administrativo{% endblock %}
+
+{% block panel_content %}
+<div class="tw-mb-6 tw-flex tw-flex-wrap tw-items-end tw-justify-between tw-gap-4">
+  <div>
+    <h1 class="tw-mb-1">movimientos de inventario</h1>
+    <p class="search-note tw-m-0">Historial de todos los cambios de stock (M04). Los movimientos no se editan ni se borran: para corregir uno, registra un ajuste.</p>
+  </div>
+  <div class="tw-flex tw-gap-2">
+    <a href="{% url 'inventory:low_stock' %}" class="btn-secondary">alertas de bajo stock</a>
+    <a href="{% url 'backoffice:movement_create' %}" class="btn-primary" style="width:auto;">+ registrar movimiento</a>
+  </div>
+</div>
+
+<form method="get" class="tw-mb-5 tw-grid tw-gap-3 tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-4 md:tw-grid-cols-12 md:tw-items-end" role="search">
+  <div class="md:tw-col-span-6">
+    <label for="f-q" class="tw-mb-1 tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">buscar</label>
+    <input id="f-q" type="search" name="q" value="{{ query }}" maxlength="100" placeholder="producto, SKU o motivo" class="tw-block tw-w-full tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-3 tw-py-2 tw-text-sm" />
+  </div>
+  <div class="md:tw-col-span-3">
+    <label for="f-tipo" class="tw-mb-1 tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">tipo</label>
+    <select id="f-tipo" name="tipo" class="tw-block tw-w-full tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-3 tw-py-2 tw-text-sm">
+      <option value="">todos</option>
+      {% for value, label in kinds %}<option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label|lower }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="tw-flex tw-gap-2 md:tw-col-span-3">
+    <button type="submit" class="btn-primary" style="width:auto;">filtrar</button>
+    {% if query or kind %}<a href="{% url 'backoffice:movement_list' %}" class="btn-secondary">limpiar</a>{% endif %}
+  </div>
+</form>
+
+{% if page.object_list %}
+<div class="tw-overflow-x-auto tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white">
+  <table class="tw-w-full tw-border-collapse tw-text-sm">
+    <thead class="tw-bg-cream tw-text-left tw-text-xs tw-uppercase tw-tracking-wider">
+      <tr>
+        <th class="tw-px-4 tw-py-3">fecha</th>
+        <th class="tw-px-4 tw-py-3">variante</th>
+        <th class="tw-px-4 tw-py-3">tipo</th>
+        <th class="tw-px-4 tw-py-3 tw-text-right">cantidad</th>
+        <th class="tw-px-4 tw-py-3 tw-text-right">stock después</th>
+        <th class="tw-hidden tw-px-4 tw-py-3 md:tw-table-cell">motivo</th>
+        <th class="tw-hidden tw-px-4 tw-py-3 lg:tw-table-cell">responsable</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in page %}
+      <tr class="tw-border-0 tw-border-t tw-border-solid tw-border-ink/10">
+        <td class="tw-whitespace-nowrap tw-px-4 tw-py-3">{{ m.created_at|date:"d/m/Y H:i" }}</td>
+        <td class="tw-px-4 tw-py-3"><a href="{% url 'backoffice:product_edit' m.variant.product_id %}" class="link-action">{{ m.variant.product.name }}</a><br /><small>{{ m.variant.label }} · {{ m.variant.sku }}</small></td>
+        <td class="tw-px-4 tw-py-3"><span class="tw-rounded-full tw-bg-sand tw-px-3 tw-py-1 tw-text-xs">{{ m.get_movement_type_display|lower }}</span></td>
+        <td class="tw-px-4 tw-py-3 tw-text-right tw-font-semibold {% if m.quantity > 0 %}tw-text-emerald-700{% else %}tw-text-red-700{% endif %}">{% if m.quantity > 0 %}+{% endif %}{{ m.quantity }}</td>
+        <td class="tw-px-4 tw-py-3 tw-text-right">{{ m.stock_after }}</td>
+        <td class="tw-hidden tw-px-4 tw-py-3 md:tw-table-cell">{{ m.reason }}</td>
+        <td class="tw-hidden tw-px-4 tw-py-3 lg:tw-table-cell">{{ m.responsible.get_full_name|default:m.responsible.username }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "panel/_pagination.html" %}
+{% else %}
+<div class="tw-rounded-2xl tw-border tw-border-dashed tw-border-ink/30 tw-p-8 tw-text-center"><p class="tw-m-0">No hay movimientos con esos filtros.</p></div>
+{% endif %}
+{% endblock %}

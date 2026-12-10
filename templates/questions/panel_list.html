@@ -1,0 +1,84 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}preguntas de productos — panel administrativo{% endblock %}
+
+{% block panel_content %}
+<div class="tw-mb-6">
+  <h1 class="tw-mb-1">preguntas de clientes</h1>
+  <p class="search-note tw-m-0">Responde, aprueba u oculta. En la tienda solo se ven las preguntas <b>aprobadas</b> y, de ellas, las respuestas marcadas como visibles.</p>
+</div>
+
+<div class="tw-mb-6 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-4">
+  <nav class="tw-flex tw-flex-wrap tw-gap-2 tw-text-sm" aria-label="Filtrar preguntas">
+    {% for key, label, count in tabs %}
+    <a href="?estado={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}"
+       class="tw-rounded-lg tw-px-3 tw-py-1.5 {% if current == key %}tw-bg-ink tw-text-cream{% else %}tw-bg-sand hover:tw-bg-sand/70{% endif %}"
+       {% if current == key %}aria-current="page"{% endif %}>
+      {{ label }} <b class="tw-ml-1">{{ count }}</b>
+    </a>
+    {% endfor %}
+  </nav>
+  <form method="get" class="tw-flex tw-gap-2" role="search">
+    <input type="hidden" name="estado" value="{{ current }}" />
+    <input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="buscar pregunta, producto o cliente" aria-label="Buscar preguntas"
+           class="tw-w-64 tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-3 tw-py-2 tw-text-sm focus:tw-border-ink focus:tw-outline-none" />
+    <button type="submit" class="btn-secondary">buscar</button>
+  </form>
+</div>
+
+<div class="tw-space-y-4">
+  {% for question in page_obj %}
+  <article class="tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-shadow-sm" id="pregunta-{{ question.pk }}">
+    <header class="tw-flex tw-flex-wrap tw-items-start tw-justify-between tw-gap-3">
+      <div>
+        <a href="{% url 'backoffice:preview_start' %}?next={{ question.product.get_absolute_url|urlencode }}%23preguntas" class="tw-text-xs tw-uppercase tw-tracking-wider tw-text-ink/60 hover:tw-underline" target="_blank" rel="noopener">{{ question.product.name }}</a>
+        <p class="tw-m-0 tw-mt-1 tw-text-base tw-font-medium">“{{ question.question }}”</p>
+        <p class="tw-m-0 tw-mt-1 tw-text-xs tw-text-ink/60">{{ question.user.get_full_name|default:question.user.username }} · {{ question.created_at|date:"d/m/Y H:i" }}</p>
+      </div>
+      {% if question.status == 'aprobada' %}
+      <span class="tw-rounded-full tw-bg-emerald-100 tw-px-3 tw-py-1 tw-text-xs tw-text-emerald-800">aprobada</span>
+      {% elif question.status == 'oculta' %}
+      <span class="tw-rounded-full tw-bg-stone-200 tw-px-3 tw-py-1 tw-text-xs tw-text-stone-700">oculta</span>
+      {% else %}
+      <span class="tw-rounded-full tw-bg-amber-100 tw-px-3 tw-py-1 tw-text-xs tw-text-amber-800">pendiente</span>
+      {% endif %}
+    </header>
+
+    <form method="post" action="{% url 'questions_panel:moderate' question.pk %}" class="tw-mt-4 tw-space-y-3">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}#pregunta-{{ question.pk }}" />
+      {% with field=question.form.answer %}
+      <label for="{{ field.id_for_label }}" class="tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">respuesta de la tienda</label>
+      {{ field }}
+      {% endwith %}
+      {% if question.answered_at %}<p class="tw-m-0 tw-text-xs tw-text-ink/60">respondida por {{ question.answered_by.username|default:"—" }} el {{ question.answered_at|date:"d/m/Y H:i" }}</p>{% endif %}
+      <label class="tw-flex tw-items-center tw-gap-2 tw-text-sm">
+        {{ question.form.answer_is_visible }} mostrar la respuesta en la tienda
+      </label>
+      <div class="tw-flex tw-flex-wrap tw-gap-2 tw-pt-1">
+        <button type="submit" name="accion" value="aprobar" class="tw-cursor-pointer tw-rounded-lg tw-border-0 tw-bg-emerald-700 tw-px-4 tw-py-2 tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider tw-text-white hover:tw-bg-emerald-800">guardar y aprobar</button>
+        <button type="submit" name="accion" value="guardar" class="tw-cursor-pointer tw-rounded-lg tw-border tw-border-solid tw-border-ink/30 tw-bg-white tw-px-4 tw-py-2 tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider hover:tw-border-ink">solo guardar respuesta</button>
+        {% if question.status != 'oculta' %}
+        <button type="submit" name="accion" value="ocultar" class="tw-cursor-pointer tw-rounded-lg tw-border tw-border-solid tw-border-red-300 tw-bg-white tw-px-4 tw-py-2 tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider tw-text-red-700 hover:tw-bg-red-50">ocultar pregunta</button>
+        {% endif %}
+        {% if question.status != 'pendiente' %}
+        <button type="submit" name="accion" value="pendiente" class="tw-cursor-pointer tw-rounded-lg tw-border tw-border-solid tw-border-ink/20 tw-bg-white tw-px-4 tw-py-2 tw-text-xs tw-uppercase tw-tracking-wider hover:tw-border-ink">volver a pendiente</button>
+        {% endif %}
+      </div>
+    </form>
+  </article>
+  {% empty %}
+  <div class="tw-rounded-2xl tw-border tw-border-dashed tw-border-ink/30 tw-p-8 tw-text-center">
+    <p class="tw-m-0">No hay preguntas en esta sección{% if query %} que coincidan con «{{ query }}»{% endif %}.</p>
+  </div>
+  {% endfor %}
+</div>
+
+{% if page_obj.has_other_pages %}
+<nav class="tw-mt-6 tw-flex tw-items-center tw-justify-center tw-gap-4 tw-text-sm" aria-label="Paginación">
+  {% if page_obj.has_previous %}<a href="?estado={{ current }}&q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}" class="link-action">← anterior</a>{% endif %}
+  <span>página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}<a href="?estado={{ current }}&q={{ query|urlencode }}&page={{ page_obj.next_page_number }}" class="link-action">siguiente →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

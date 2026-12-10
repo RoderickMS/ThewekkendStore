@@ -1,0 +1,26 @@
+{# Cabecera del panel: el administrador no ve la navegación de compra de la tienda. #}
+<header class="tw-sticky tw-top-0 tw-z-40 tw-bg-ink tw-text-cream tw-shadow-md">
+  <div class="tw-mx-auto tw-flex tw-max-w-[1180px] tw-flex-wrap tw-items-center tw-justify-between tw-gap-x-6 tw-gap-y-3 tw-px-4 tw-py-3 tw-text-[11px] sm:tw-px-6 tw-uppercase tw-tracking-wider">
+    <a href="{% url 'catalog:panel_home' %}" class="tw-flex tw-items-center tw-gap-2 tw-text-sm tw-normal-case tw-text-cream tw-no-underline">
+      <b class="tw-font-display tw-text-base">the weekend store</b>
+      <span class="tw-rounded-full tw-bg-cream/15 tw-px-2 tw-py-0.5 tw-text-[10px] tw-uppercase tw-tracking-widest">panel admin</span>
+    </a>
+    <nav class="tw-hidden tw-flex-wrap tw-items-center lg:tw-flex tw-gap-x-5 tw-gap-y-2" aria-label="Administración">
+      <a href="{% url 'catalog:panel_home' %}" class="tw-text-cream/80 hover:tw-text-cream">inicio</a>
+      <a href="{% url 'orders_panel:list' %}" class="tw-text-cream/80 hover:tw-text-cream">pedidos</a>
+      <a href="{% url 'backoffice:product_list' %}" class="tw-text-cream/80 hover:tw-text-cream">productos</a>
+      <a href="{% url 'backoffice:movement_list' %}" class="tw-text-cream/80 hover:tw-text-cream">inventario</a>
+      <a href="{% url 'questions_panel:list' %}" class="tw-text-cream/80 hover:tw-text-cream">preguntas{% if pending_questions_count %} <span class="tw-rounded-full tw-bg-red-600 tw-px-1.5 tw-text-[10px] tw-text-white">{{ pending_questions_count }}</span>{% endif %}</a>
+    </nav>
+    <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-4">
+      <a href="{% url 'backoffice:preview_start' %}" class="tw-inline-flex tw-items-center tw-gap-2 tw-rounded-full tw-bg-cream tw-px-4 tw-py-2 tw-font-semibold tw-text-ink hover:tw-bg-white">
+        <span aria-hidden="true">👁</span> ver tienda<span class="tw-hidden sm:tw-inline">&nbsp;como cliente</span>
+      </a>
+      <span class="tw-hidden tw-text-cream/70 sm:tw-inline">{{ user.first_name|default:user.username }}</span>
+      <form action="{% url 'accounts:logout' %}" method="post" class="tw-m-0">
+        {% csrf_token %}
+        <button type="submit" class="tw-cursor-pointer tw-border-0 tw-bg-transparent tw-p-0 tw-text-[11px] tw-uppercase tw-tracking-wider tw-text-cream/80 hover:tw-text-cream">cerrar sesión</button>
+      </form>
+    </div>
+  </div>
+</header>

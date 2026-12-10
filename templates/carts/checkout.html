@@ -30,10 +30,16 @@
       — ${{ item.subtotal|floatformat:"2g" }}
     </p>
     {% endfor %}
-    <dl class="totals">
+    <dl class="totals" data-checkout-summary data-merchandise="{{ totals.merchandise|stringformat:'.2f' }}">
       <dt>subtotal</dt><dd>${{ subtotal|floatformat:"2g" }}</dd>
       {% if discount %}<dt>descuento ({{ coupon.code }})</dt><dd>−${{ discount|floatformat:"2g" }}</dd>{% endif %}
-      <dt class="grand">total a pagar</dt><dd class="grand">${{ total|floatformat:"2g" }}</dd>
+      {% if zones %}
+      <dt>envío <span data-sum-zone-name>{% if selected_zone %}({{ selected_zone.name|lower }}){% endif %}</span></dt>
+      <dd data-sum-shipping>{% if totals.shipping %}${{ totals.shipping|floatformat:"2g" }}{% else %}gratis{% endif %}</dd>
+      {% endif %}
+      <dt data-sum-gift-row {% if not selected_wrap %}hidden{% endif %}>empaque <span data-sum-gift-name>{% if selected_wrap %}({{ selected_wrap.name|lower }}){% endif %}</span></dt>
+      <dd data-sum-gift-row data-sum-gift {% if not selected_wrap %}hidden{% endif %}>${{ totals.gift_wrap|floatformat:"2g" }}</dd>
+      <dt class="grand">total a pagar</dt><dd class="grand" data-sum-total>${{ total|floatformat:"2g" }}</dd>
     </dl>
     {% if not coupon %}<p class="search-note">¿Tienes un cupón? Aplícalo en el <a href="{% url 'carts:detail' %}" style="text-decoration:underline;">carrito</a>.</p>{% endif %}
   </div>
@@ -64,6 +70,77 @@
         {% endfor %}
       </div>
     </div>
+
+    {% if zones %}
+    {# Etapa 5 — Módulo 1: envío por zona #}
+    <div class="account-section" role="radiogroup" aria-labelledby="shipping-title" data-shipping-options>
+      <h2 id="shipping-title">zona de envío</h2>
+      <p class="search-note">El costo se calcula según la zona y se confirma en el servidor al crear el pedido.</p>
+      {% if options_form.errors.shipping_zone %}
+      <p class="tw-mt-2 tw-rounded-lg tw-bg-red-50 tw-px-3 tw-py-2 tw-text-sm tw-text-red-700" role="alert">{{ options_form.errors.shipping_zone.0 }}</p>
+      {% endif %}
+      <div class="tw-mt-3 tw-grid tw-gap-3 sm:tw-grid-cols-2">
+        {% for zone in zones %}
+        <label class="tw-flex tw-cursor-pointer tw-items-start tw-gap-3 tw-rounded-xl tw-border tw-border-solid tw-border-ink/20 tw-bg-white tw-p-4 tw-transition hover:tw-border-ink/50 has-[:checked]:tw-border-ink has-[:checked]:tw-ring-2 has-[:checked]:tw-ring-ink/10">
+          <input type="radio" name="shipping_zone" value="{{ zone.pk }}" required class="tw-mt-1 tw-accent-cocoa"
+                 data-rate="{{ zone.rate|stringformat:'.2f' }}" data-free-over="{% if zone.free_over %}{{ zone.free_over|stringformat:'.2f' }}{% endif %}"
+                 data-name="{{ zone.name|lower }}" {% if zone == selected_zone %}checked{% endif %} />
+          <span class="tw-flex-1 tw-text-sm">
+            <span class="tw-flex tw-justify-between tw-gap-2">
+              <b>{{ zone.name }}</b>
+              <span class="tw-whitespace-nowrap">{% if zone.rate %}${{ zone.rate|floatformat:"2g" }}{% else %}gratis{% endif %}</span>
+            </span>
+            {% if zone.description %}<span class="tw-mt-1 tw-block tw-text-xs tw-text-ink/70">{{ zone.description }}</span>{% endif %}
+            <span class="tw-mt-1 tw-block tw-text-xs tw-text-ink/60">
+              {% if zone.estimated_days %}{{ zone.estimated_days }}{% endif %}{% if zone.estimated_days and zone.free_over %} · {% endif %}{% if zone.free_over %}gratis desde ${{ zone.free_over|floatformat:"2g" }}{% endif %}
+            </span>
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if wraps %}
+    {# Etapa 5 — Módulo 2: empaque y mensaje de regalo #}
+    <div class="account-section" role="radiogroup" aria-labelledby="gift-title" data-gift-options>
+      <h2 id="gift-title">¿es un regalo?</h2>
+      {% if options_form.errors.gift_wrap %}
+      <p class="tw-mt-2 tw-rounded-lg tw-bg-red-50 tw-px-3 tw-py-2 tw-text-sm tw-text-red-700" role="alert">{{ options_form.errors.gift_wrap.0 }}</p>
+      {% endif %}
+      <div class="tw-mt-3 tw-grid tw-gap-3 sm:tw-grid-cols-3">
+        <label class="tw-flex tw-cursor-pointer tw-items-start tw-gap-3 tw-rounded-xl tw-border tw-border-solid tw-border-ink/20 tw-bg-white tw-p-4 hover:tw-border-ink/50 has-[:checked]:tw-border-ink has-[:checked]:tw-ring-2 has-[:checked]:tw-ring-ink/10">
+          <input type="radio" name="gift_wrap" value="" class="tw-mt-1 tw-accent-cocoa" data-price="0" data-allows-message="false" {% if not selected_wrap %}checked{% endif %} />
+          <span class="tw-text-sm"><b>sin empaque</b><span class="tw-mt-1 tw-block tw-text-xs tw-text-ink/60">empaque estándar de la tienda</span></span>
+        </label>
+        {% for wrap in wraps %}
+        <label class="tw-flex tw-cursor-pointer tw-items-start tw-gap-3 tw-rounded-xl tw-border tw-border-solid tw-border-ink/20 tw-bg-white tw-p-4 hover:tw-border-ink/50 has-[:checked]:tw-border-ink has-[:checked]:tw-ring-2 has-[:checked]:tw-ring-ink/10">
+          <input type="radio" name="gift_wrap" value="{{ wrap.pk }}" class="tw-mt-1 tw-accent-cocoa"
+                 data-price="{{ wrap.price|stringformat:'.2f' }}" data-name="{{ wrap.name|lower }}"
+                 data-allows-message="{{ wrap.allows_message|yesno:'true,false' }}" {% if wrap == selected_wrap %}checked{% endif %} />
+          <span class="tw-flex-1 tw-text-sm">
+            <span class="tw-flex tw-justify-between tw-gap-2"><b>{{ wrap.name }}</b><span>{% if wrap.price %}+${{ wrap.price|floatformat:"2g" }}{% else %}gratis{% endif %}</span></span>
+            {% if wrap.description %}<span class="tw-mt-1 tw-block tw-text-xs tw-text-ink/70">{{ wrap.description }}</span>{% endif %}
+            {% if not wrap.allows_message %}<span class="tw-mt-1 tw-block tw-text-xs tw-text-ink/60">sin tarjeta de mensaje</span>{% endif %}
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="tw-mt-4" data-gift-message-box>
+        <label for="gift_message" class="eyebrow">mensaje para la tarjeta (opcional)</label>
+        <textarea id="gift_message" name="gift_message" rows="3" maxlength="{{ gift_message_max }}" data-gift-message
+                  placeholder="Ej. ¡Feliz cumpleaños! Con cariño, Ana."
+                  class="tw-mt-1 tw-block tw-w-full tw-font-sans tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-3 tw-py-2 tw-text-sm focus:tw-border-ink focus:tw-outline-none focus:tw-ring-2 focus:tw-ring-ink/15 disabled:tw-cursor-not-allowed disabled:tw-bg-sand/60 {% if options_form.errors.gift_message %}tw-border-red-500{% endif %}">{{ gift_message }}</textarea>
+        <p class="tw-mt-1 tw-flex tw-justify-between tw-text-xs tw-text-ink/60">
+          <span data-gift-message-hint>Elige un empaque para escribir un mensaje.</span>
+          <span><span data-gift-message-count>0</span>/{{ gift_message_max }}</span>
+        </p>
+        {% if options_form.errors.gift_message %}
+        <p class="tw-mt-1 tw-text-sm tw-text-red-700" role="alert">{{ options_form.errors.gift_message.0 }}</p>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
 
     <button type="submit" class="btn-primary" style="width:auto;">continuar al pago con paypal</button>
     <a href="{% url 'carts:detail' %}" class="btn-secondary">volver al carrito</a>

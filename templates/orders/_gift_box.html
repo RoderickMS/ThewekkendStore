@@ -1,0 +1,17 @@
+{# Etapa 5 — Módulo 2: empaque de regalo elegido por el cliente (copia guardada en el pedido). #}
+<div class="account-section">
+  <h2>regalo</h2>
+  <div class="tw-mt-3 tw-rounded-xl tw-border tw-border-dashed tw-border-cocoa/40 tw-bg-white tw-p-4 tw-text-sm">
+    <p class="tw-m-0 tw-flex tw-items-center tw-justify-between tw-gap-3">
+      <span>🎁 <b>{{ order.gift_wrap_name }}</b></span>
+      <span>${{ order.gift_wrap_cost|floatformat:"2g" }}</span>
+    </p>
+    {% if order.gift_message %}
+    <blockquote class="tw-m-0 tw-mt-3 tw-border-0 tw-border-l-4 tw-border-solid tw-border-cocoa/40 tw-bg-cream tw-px-3 tw-py-2 tw-italic tw-leading-relaxed">
+      {{ order.gift_message|linebreaksbr }}
+    </blockquote>
+    {% else %}
+    <p class="tw-m-0 tw-mt-2 tw-text-xs tw-text-ink/60">Sin mensaje en la tarjeta.</p>
+    {% endif %}
+  </div>
+</div>

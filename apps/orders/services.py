@@ -63,7 +63,9 @@ def format_address(address) -> str:
 
 
 @transaction.atomic
-def create_order_from_cart(user, cart, address, coupon_code=None):
+def create_order_from_cart(
+    user, cart, address, coupon_code=None, *, shipping_zone_id=None, gift_wrap_id=None, gift_message=""
+):
     """Crea un pedido `pendiente_pago` desde el carrito del usuario.
 
     Todo ocurre en una transacción: bloqueo de variantes, validación del
@@ -77,12 +79,26 @@ def create_order_from_cart(user, cart, address, coupon_code=None):
     `coupon_code` (C01, opcional): se valida con la fila del cupón bloqueada
     y el descuento se calcula aquí; si el cupón ya no aplica se lanza
     `OrderError` y no se crea nada.
+
+    Etapa 5: `shipping_zone_id` y `gift_wrap_id`/`gift_message` se vuelven a
+    validar aquí (zona y empaque activos, mensaje permitido) aunque el
+    formulario ya lo haya hecho; los costos salen de la base de datos.
     """
+    from apps.giftwrap.services import GiftWrapError, resolve_gift
+    from apps.shipping.services import ShippingError, resolve_zone
+
+    from .pricing import order_totals
+
     if address.user_id != user.pk:
         raise OrderError("La dirección seleccionada no pertenece a tu cuenta.")
     items = list(cart.items.select_related("variant__product").order_by("variant_id"))
     if not items:
         raise EmptyCartError("Tu carrito está vacío.")
+    try:
+        zone = resolve_zone(shipping_zone_id)
+        wrap, gift_message = resolve_gift(gift_wrap_id, gift_message)
+    except (ShippingError, GiftWrapError) as exc:
+        raise OrderError(str(exc)) from exc
 
     # 1) Pedidos pendientes previos del mismo cliente (Order antes que variantes).
     previous = list(
@@ -127,6 +143,7 @@ def create_order_from_cart(user, cart, address, coupon_code=None):
             raise OrderError(f"{exc} Quita o cambia el cupón para continuar.") from exc
         coupon, discount = result.coupon, result.discount
 
+    totals = order_totals(subtotal, discount, zone, wrap)
     order = Order.objects.create(
         user=user,
         address=address,
@@ -138,7 +155,14 @@ def create_order_from_cart(user, cart, address, coupon_code=None):
         coupon=coupon,
         coupon_code=coupon.code if coupon else "",
         discount=discount,
-        total=subtotal - discount,
+        shipping_zone=zone,
+        shipping_zone_name=zone.name if zone else "",
+        shipping_cost=totals.shipping,
+        gift_wrap=wrap,
+        gift_wrap_name=wrap.name if wrap else "",
+        gift_wrap_cost=totals.gift_wrap,
+        gift_message=gift_message,
+        total=totals.total,
         expires_at=expires_at,
     )
     OrderItem.objects.bulk_create(

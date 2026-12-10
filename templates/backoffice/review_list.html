@@ -1,0 +1,64 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}reseñas — panel administrativo{% endblock %}
+
+{% block panel_content %}
+<div class="tw-mb-6">
+  <h1 class="tw-mb-1">reseñas</h1>
+  <p class="search-note tw-m-0">Ocultar una reseña la quita de la tienda y del promedio de estrellas, sin borrarla. Puedes volver a mostrarla cuando quieras.</p>
+</div>
+
+<form method="get" class="tw-mb-5 tw-grid tw-gap-3 tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-4 md:tw-grid-cols-12 md:tw-items-end" role="search">
+  <div class="md:tw-col-span-5">
+    <label for="f-q" class="tw-mb-1 tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">buscar</label>
+    <input id="f-q" type="search" name="q" value="{{ query }}" maxlength="100" placeholder="producto, cliente o comentario" class="tw-block tw-w-full tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-3 tw-py-2 tw-text-sm" />
+  </div>
+  <div class="md:tw-col-span-2">
+    <label for="f-estado" class="tw-mb-1 tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">estado</label>
+    <select id="f-estado" name="estado" class="tw-block tw-w-full tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-3 tw-py-2 tw-text-sm">
+      <option value="">todas</option>
+      <option value="visibles"{% if visibility == "visibles" %} selected{% endif %}>visibles</option>
+      <option value="ocultas"{% if visibility == "ocultas" %} selected{% endif %}>ocultas</option>
+    </select>
+  </div>
+  <div class="md:tw-col-span-2">
+    <label for="f-estrellas" class="tw-mb-1 tw-block tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider">estrellas</label>
+    <select id="f-estrellas" name="estrellas" class="tw-block tw-w-full tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-3 tw-py-2 tw-text-sm">
+      <option value="">todas</option>
+      {% for n in "54321" %}<option value="{{ n }}"{% if rating == n %} selected{% endif %}>{{ n }} ★</option>{% endfor %}
+    </select>
+  </div>
+  <div class="tw-flex tw-gap-2 md:tw-col-span-3">
+    <button type="submit" class="btn-primary" style="width:auto;">filtrar</button>
+    {% if query or visibility or rating %}<a href="{% url 'backoffice:review_list' %}" class="btn-secondary">limpiar</a>{% endif %}
+  </div>
+</form>
+
+{% if page.object_list %}
+<ul class="tw-m-0 tw-list-none tw-space-y-3 tw-p-0">
+  {% for review in page %}
+  <li class="tw-rounded-2xl tw-border tw-border-solid tw-bg-white tw-p-5 {% if review.is_visible %}tw-border-ink/15{% else %}tw-border-dashed tw-border-ink/30 tw-text-ink/60{% endif %}">
+    <div class="tw-flex tw-flex-wrap tw-items-start tw-justify-between tw-gap-3">
+      <div>
+        <span class="tw-text-amber-600" aria-label="{{ review.rating }} de 5 estrellas">{{ review.stars }}</span>
+        <b class="tw-ml-2">{{ review.product.name }}</b>
+        <p class="tw-m-0 tw-text-xs tw-text-ink/60">{{ review.user.get_full_name|default:review.user.username }} · {{ review.created_at|date:"d/m/Y H:i" }}</p>
+      </div>
+      <div class="tw-flex tw-items-center tw-gap-3">
+        {% include "panel/_state_pill.html" with on=review.is_visible on_label="visible" off_label="oculta" %}
+        <form method="post" action="{% url 'backoffice:review_toggle' review.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+          <button type="submit" class="link-action">{% if review.is_visible %}ocultar{% else %}mostrar{% endif %}</button>
+        </form>
+      </div>
+    </div>
+    {% if review.comment %}<p class="tw-mb-0 tw-mt-3 tw-whitespace-pre-line">{{ review.comment }}</p>{% else %}<p class="tw-mb-0 tw-mt-3 tw-text-sm tw-italic tw-text-ink/50">sin comentario</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% include "panel/_pagination.html" %}
+{% else %}
+<div class="tw-rounded-2xl tw-border tw-border-dashed tw-border-ink/30 tw-p-8 tw-text-center"><p class="tw-m-0">No hay reseñas con esos filtros.</p></div>
+{% endif %}
+{% endblock %}

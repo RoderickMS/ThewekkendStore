@@ -1,0 +1,55 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}categorías — panel administrativo{% endblock %}
+
+{% block panel_content %}
+<div class="tw-mb-6 tw-flex tw-flex-wrap tw-items-end tw-justify-between tw-gap-4">
+  <div>
+    <h1 class="tw-mb-1">categorías</h1>
+    <p class="search-note tw-m-0">Una categoría inactiva (y sus productos) deja de mostrarse en la tienda. No se borran para no perder el historial.</p>
+  </div>
+  <a href="{% url 'backoffice:category_create' %}" class="btn-primary" style="width:auto;">+ nueva categoría</a>
+</div>
+
+{% if categories %}
+<div class="tw-overflow-x-auto tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white">
+  <table class="tw-w-full tw-border-collapse tw-text-sm">
+    <thead class="tw-bg-cream tw-text-left tw-text-xs tw-uppercase tw-tracking-wider">
+      <tr>
+        <th class="tw-px-4 tw-py-3">categoría</th>
+        <th class="tw-hidden tw-px-4 tw-py-3 md:tw-table-cell">dirección</th>
+        <th class="tw-px-4 tw-py-3 tw-text-right">productos</th>
+        <th class="tw-px-4 tw-py-3 tw-text-right">orden</th>
+        <th class="tw-px-4 tw-py-3">estado</th>
+        <th class="tw-px-4 tw-py-3"><span class="sr-only">acciones</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for category in categories %}
+      <tr class="tw-border-0 tw-border-t tw-border-solid tw-border-ink/10 {% if not category.is_active %}tw-text-ink/50{% endif %}">
+        <td class="tw-px-4 tw-py-3">
+          {% if category.parent %}<span class="tw-text-ink/50">{{ category.parent.name }} ›</span> {% endif %}<b>{{ category.name }}</b>
+          {% if category.child_count %}<br /><small>{{ category.child_count }} subcategoría{{ category.child_count|pluralize }}</small>{% endif %}
+        </td>
+        <td class="tw-hidden tw-px-4 tw-py-3 md:tw-table-cell"><a href="{% url 'backoffice:preview_start' %}?next={{ category.get_absolute_url|urlencode }}" class="link-action">/categoria/{{ category.slug }}/</a></td>
+        <td class="tw-px-4 tw-py-3 tw-text-right"><a href="{% url 'backoffice:product_list' %}?cat={{ category.pk }}" class="link-action">{{ category.product_count }}</a></td>
+        <td class="tw-px-4 tw-py-3 tw-text-right">{{ category.order }}</td>
+        <td class="tw-px-4 tw-py-3">{% include "panel/_state_pill.html" with on=category.is_active on_label="activa" off_label="inactiva" %}</td>
+        <td class="tw-px-4 tw-py-3">
+          <div class="tw-flex tw-items-center tw-justify-end tw-gap-3">
+            <a href="{% url 'backoffice:category_edit' category.pk %}" class="link-action">editar</a>
+            <form method="post" action="{% url 'backoffice:category_toggle' category.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="link-action">{% if category.is_active %}desactivar{% else %}activar{% endif %}</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="tw-rounded-2xl tw-border tw-border-dashed tw-border-ink/30 tw-p-8 tw-text-center"><p class="tw-m-0">Todavía no hay categorías.</p></div>
+{% endif %}
+{% endblock %}

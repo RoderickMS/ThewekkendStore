@@ -1,0 +1,19 @@
+{# Tabla de una guía (talla × medida). Recibe `table` (GuideTable). #}
+<div class="tw-overflow-x-auto">
+  <table class="tw-w-full tw-border-collapse tw-text-sm">
+    <thead>
+      <tr class="tw-bg-cream tw-text-left tw-text-xs tw-uppercase tw-tracking-wider">
+        <th scope="col" class="tw-px-3 tw-py-2">talla / presentación</th>
+        {% for dimension, unit in table.columns %}<th scope="col" class="tw-px-3 tw-py-2 tw-text-right">{{ dimension }} <span class="tw-normal-case tw-text-ink/60">({{ unit }})</span></th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in table.rows %}
+      <tr class="tw-border-0 tw-border-t tw-border-solid tw-border-ink/10 {% if row.highlight %}tw-bg-amber-50{% endif %}">
+        <th scope="row" class="tw-px-3 tw-py-2 tw-text-left tw-font-semibold">{{ row.label }}{% if row.highlight %} <span class="tw-ml-1 tw-rounded-full tw-bg-amber-200 tw-px-2 tw-py-0.5 tw-text-[10px] tw-font-normal tw-uppercase">disponible</span>{% endif %}</th>
+        {% for value in row.cells %}<td class="tw-px-3 tw-py-2 tw-text-right">{% if value is not None %}{{ value|floatformat:"-2" }}{% else %}—{% endif %}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

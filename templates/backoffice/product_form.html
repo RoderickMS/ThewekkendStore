@@ -1,0 +1,87 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}{% if product %}editar {{ product.name }}{% else %}nuevo producto{% endif %} — panel administrativo{% endblock %}
+
+{% block panel_content %}
+<div class="tw-mb-6 tw-flex tw-flex-wrap tw-items-end tw-justify-between tw-gap-4">
+  <div>
+    <h1 class="tw-mb-1">{% if product %}editar: {{ product.name }}{% else %}nuevo producto{% endif %}</h1>
+    <p class="search-note tw-m-0">Los campos con <span class="tw-text-red-600">*</span> son obligatorios. Cada producto necesita al menos una variante (si no tiene tallas ni colores, usa «Presentación: Único»).</p>
+  </div>
+  {% if product %}
+  <div class="tw-flex tw-gap-2">
+    {% if product.is_active %}<a href="{% url 'backoffice:preview_start' %}?next={{ product.get_absolute_url|urlencode }}" class="btn-secondary" target="_blank" rel="noopener">ver en la tienda</a>{% endif %}
+    <a href="{% url 'backoffice:movement_list' %}?q={{ product.name|urlencode }}" class="btn-secondary">historial de stock</a>
+  </div>
+  {% endif %}
+</div>
+
+<form method="post" enctype="multipart/form-data" class="tw-space-y-6">
+  {% csrf_token %}
+
+  {# --- Datos del producto --- #}
+  <section class="tw-grid tw-gap-5 tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-6 tw-shadow-sm md:tw-grid-cols-2" aria-labelledby="sec-datos">
+    <h2 id="sec-datos" class="tw-m-0 tw-text-base md:tw-col-span-2">datos del producto</h2>
+    {% if form.non_field_errors %}
+    <div class="tw-rounded-lg tw-bg-red-50 tw-px-4 tw-py-3 tw-text-sm tw-text-red-700 md:tw-col-span-2" role="alert">
+      {% for error in form.non_field_errors %}<p class="tw-m-0">{{ error }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% with field=form.name %}{% include "panel/_field.html" %}{% endwith %}
+    {% with field=form.category %}{% include "panel/_field.html" %}{% endwith %}
+    {% with field=form.base_price %}{% include "panel/_field.html" %}{% endwith %}
+    {% with field=form.low_stock_threshold %}{% include "panel/_field.html" %}{% endwith %}
+    <div class="md:tw-col-span-2">{% with field=form.short_description %}{% include "panel/_field.html" %}{% endwith %}</div>
+    <div class="md:tw-col-span-2">{% with field=form.description %}{% include "panel/_field.html" %}{% endwith %}</div>
+    <div class="md:tw-col-span-2">{% with field=form.related_products %}{% include "panel/_field.html" %}{% endwith %}</div>
+    <div class="md:tw-col-span-2">{% with field=form.is_active %}{% include "panel/_field.html" %}{% endwith %}</div>
+  </section>
+
+  {# --- Variantes --- #}
+  <section class="tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-6 tw-shadow-sm" data-formset="{{ variants.prefix }}" aria-labelledby="sec-variantes">
+    <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3">
+      <div>
+        <h2 id="sec-variantes" class="tw-m-0 tw-text-base">variantes</h2>
+        <p class="tw-m-0 tw-text-xs tw-text-ink/60">Usa «+ agregar variante» solo si el producto tiene otra presentación, talla o color. Una fila nueva que dejes vacía se ignora. Las variantes no se borran (pueden tener pedidos): desactívalas. El stock de una variante existente se cambia con «movimiento».</p>
+      </div>
+      <button type="button" class="btn-secondary" data-formset-add>+ agregar variante</button>
+    </div>
+    {{ variants.management_form }}
+    {% if variants.non_form_errors %}
+    <div class="tw-mb-4 tw-rounded-lg tw-bg-red-50 tw-px-4 tw-py-3 tw-text-sm tw-text-red-700" role="alert">
+      {% for error in variants.non_form_errors %}<p class="tw-m-0">{{ error }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="tw-space-y-4" data-formset-body>
+      {% for vf in variants %}{% include "backoffice/_variant_row.html" with vf=vf %}{% endfor %}
+    </div>
+    <template data-formset-empty>{% include "backoffice/_variant_row.html" with vf=variants.empty_form %}</template>
+  </section>
+
+  {# --- Imágenes --- #}
+  <section class="tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-6 tw-shadow-sm" data-formset="{{ images.prefix }}" aria-labelledby="sec-imagenes">
+    <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3">
+      <div>
+        <h2 id="sec-imagenes" class="tw-m-0 tw-text-base">imágenes</h2>
+        <p class="tw-m-0 tw-text-xs tw-text-ink/60">La principal se usa en el catálogo; la segunda aparece al pasar el cursor. Máximo 12.</p>
+      </div>
+      <button type="button" class="btn-secondary" data-formset-add>+ agregar imagen</button>
+    </div>
+    {{ images.management_form }}
+    {% if images.non_form_errors %}
+    <div class="tw-mb-4 tw-rounded-lg tw-bg-red-50 tw-px-4 tw-py-3 tw-text-sm tw-text-red-700" role="alert">
+      {% for error in images.non_form_errors %}<p class="tw-m-0">{{ error }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="tw-grid tw-gap-4 md:tw-grid-cols-2" data-formset-body>
+      {% for imf in images %}{% include "backoffice/_image_row.html" with imf=imf %}{% endfor %}
+    </div>
+    <template data-formset-empty>{% include "backoffice/_image_row.html" with imf=images.empty_form %}</template>
+  </section>
+
+  <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-3">
+    <button type="submit" class="btn-primary" style="width:auto;">{% if product %}guardar cambios{% else %}crear producto{% endif %}</button>
+    <a href="{% url 'backoffice:product_list' %}" class="btn-secondary">volver</a>
+  </div>
+</form>
+{% endblock %}

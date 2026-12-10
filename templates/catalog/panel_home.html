@@ -9,6 +9,9 @@
     <div>
       <h1>panel administrativo</h1>
       <p class="search-note">Hola {{ user.first_name|default:user.username }} · ventas simuladas con PayPal Sandbox</p>
+      <a href="{% url 'backoffice:preview_start' %}" class="tw-mt-2 tw-inline-flex tw-items-center tw-gap-2 tw-rounded-full tw-border tw-border-solid tw-border-ink tw-px-4 tw-py-2 tw-text-[11px] tw-font-semibold tw-uppercase tw-tracking-wider hover:tw-bg-ink hover:tw-text-cream">
+        <span aria-hidden="true">👁</span> recorrer la tienda como cliente
+      </a>
     </div>
     {# M20: único control del dashboard (sin filtros complejos) #}
     <nav class="status-tabs dash-periods" aria-label="Periodo del dashboard">
@@ -121,18 +124,66 @@
     {% endif %}
   </section>
 
+  {# Etapa 5: módulos del examen semestral #}
+  <h2 class="panel-subtitle">envíos, regalos y atención al cliente</h2>
+  <div class="tw-mb-8 tw-grid tw-gap-3 sm:tw-grid-cols-2 lg:tw-grid-cols-4">
+    <a href="{% url 'shipping_panel:list' %}" class="tw-block tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-transition hover:tw-border-ink hover:tw-shadow-md">
+      <span class="tw-text-2xl" aria-hidden="true">🚚</span>
+      <b class="tw-mt-2 tw-block">zonas de envío</b>
+      <span class="tw-text-xs tw-text-ink/60">tarifas por zona de entrega</span>
+    </a>
+    <a href="{% url 'giftwrap_panel:list' %}" class="tw-block tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-transition hover:tw-border-ink hover:tw-shadow-md">
+      <span class="tw-text-2xl" aria-hidden="true">🎁</span>
+      <b class="tw-mt-2 tw-block">empaques de regalo</b>
+      <span class="tw-text-xs tw-text-ink/60">opciones y costos</span>
+    </a>
+    <a href="{% url 'questions_panel:list' %}" class="tw-block tw-rounded-2xl tw-border tw-border-solid tw-p-5 tw-transition hover:tw-shadow-md {% if pending_questions_count %}tw-border-amber-400 tw-bg-amber-50{% else %}tw-border-ink/15 tw-bg-white hover:tw-border-ink{% endif %}">
+      <span class="tw-text-2xl" aria-hidden="true">💬</span>
+      <b class="tw-mt-2 tw-block">preguntas{% if pending_questions_count %} · {{ pending_questions_count }} por revisar{% endif %}</b>
+      <span class="tw-text-xs tw-text-ink/60">responder, aprobar u ocultar</span>
+    </a>
+    <a href="{% url 'sizeguides_panel:list' %}" class="tw-block tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-transition hover:tw-border-ink hover:tw-shadow-md">
+      <span class="tw-text-2xl" aria-hidden="true">📏</span>
+      <b class="tw-mt-2 tw-block">guías de tallas</b>
+      <span class="tw-text-xs tw-text-ink/60">medidas por categoría</span>
+    </a>
+  </div>
+
   <h2 class="panel-subtitle">catálogo</h2>
   <div class="stat-grid">
     <div class="stat-card"><b>{{ stats.total_categories }}</b><span>categorías</span></div>
     <div class="stat-card"><b>{{ stats.total_products }}</b><span>productos</span></div>
     <div class="stat-card"><b>{{ stats.active_products }}</b><span>productos activos</span></div>
   </div>
+  <div class="tw-mb-4 tw-grid tw-gap-3 sm:tw-grid-cols-2 lg:tw-grid-cols-5">
+    <a href="{% url 'backoffice:product_list' %}" class="tw-block tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-transition hover:tw-border-ink hover:tw-shadow-md">
+      <span class="tw-text-2xl" aria-hidden="true">🧴</span>
+      <b class="tw-mt-2 tw-block">productos</b>
+      <span class="tw-text-xs tw-text-ink/60">datos, variantes e imágenes</span>
+    </a>
+    <a href="{% url 'backoffice:category_list' %}" class="tw-block tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-transition hover:tw-border-ink hover:tw-shadow-md">
+      <span class="tw-text-2xl" aria-hidden="true">🗂️</span>
+      <b class="tw-mt-2 tw-block">categorías</b>
+      <span class="tw-text-xs tw-text-ink/60">y subcategorías</span>
+    </a>
+    <a href="{% url 'backoffice:movement_list' %}" class="tw-block tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-transition hover:tw-border-ink hover:tw-shadow-md">
+      <span class="tw-text-2xl" aria-hidden="true">📦</span>
+      <b class="tw-mt-2 tw-block">inventario</b>
+      <span class="tw-text-xs tw-text-ink/60">reponer, ajustar e historial</span>
+    </a>
+    <a href="{% url 'backoffice:coupon_list' %}" class="tw-block tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-transition hover:tw-border-ink hover:tw-shadow-md">
+      <span class="tw-text-2xl" aria-hidden="true">🏷️</span>
+      <b class="tw-mt-2 tw-block">cupones</b>
+      <span class="tw-text-xs tw-text-ink/60">descuentos y vigencias</span>
+    </a>
+    <a href="{% url 'backoffice:review_list' %}" class="tw-block tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-p-5 tw-transition hover:tw-border-ink hover:tw-shadow-md">
+      <span class="tw-text-2xl" aria-hidden="true">⭐</span>
+      <b class="tw-mt-2 tw-block">reseñas</b>
+      <span class="tw-text-xs tw-text-ink/60">mostrar u ocultar</span>
+    </a>
+  </div>
   <p class="dash-links">
-    <a href="/admin/catalog/product/">productos</a>
-    <a href="/admin/coupons/coupon/">cupones</a>
-    <a href="/admin/reviews/review/">reseñas</a>
-    <a href="/admin/inventory/stockmovement/">movimientos de inventario</a>
-    <a href="/admin/">administrador de Django →</a>
+    <a href="/admin/">administrador de Django (usuarios, roles y correcciones) →</a>
   </p>
 </div>
 {% endblock %}

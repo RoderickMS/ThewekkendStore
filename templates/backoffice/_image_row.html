@@ -1,0 +1,19 @@
+{# Una imagen del formset (también sirve de plantilla para filas nuevas). #}
+<div class="tw-flex tw-gap-4 tw-rounded-xl tw-border tw-border-solid tw-p-4 {% if imf.errors %}tw-border-red-300 tw-bg-red-50/40{% else %}tw-border-ink/10{% endif %}">
+  {% for hidden in imf.hidden_fields %}{{ hidden }}{% endfor %}
+  {% if imf.instance.pk and imf.instance.image %}
+  <img src="{{ imf.instance.image.url }}" alt="{{ imf.instance.alt_text }}" class="tw-h-24 tw-w-24 tw-flex-none tw-rounded-lg tw-object-cover" loading="lazy" />
+  {% else %}
+  <span class="tw-flex tw-h-24 tw-w-24 tw-flex-none tw-items-center tw-justify-center tw-rounded-lg tw-bg-sand tw-text-xs">nueva</span>
+  {% endif %}
+  <div class="tw-min-w-0 tw-flex-1 tw-space-y-3">
+    {% for error in imf.non_field_errors %}<p class="tw-m-0 tw-text-sm tw-text-red-700" role="alert">{{ error }}</p>{% endfor %}
+    {% with field=imf.image %}{% include "panel/_field.html" %}{% endwith %}
+    {% with field=imf.alt_text %}{% include "panel/_field.html" %}{% endwith %}
+    <div class="tw-grid tw-grid-cols-2 tw-items-end tw-gap-3">
+      {% with field=imf.order %}{% include "panel/_field.html" %}{% endwith %}
+      {% with field=imf.is_primary %}{% include "panel/_field.html" %}{% endwith %}
+    </div>
+    {% if imf.instance.pk %}{% with field=imf.DELETE %}{% include "panel/_field.html" %}{% endwith %}{% endif %}
+  </div>
+</div>

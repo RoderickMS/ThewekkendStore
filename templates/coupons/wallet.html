@@ -1,0 +1,72 @@
+{% extends "base/base.html" %}
+{# Extra: «mis cupones». Cupones canjeados por el cliente para usarlos después. #}
+
+{% block title %}mis cupones — the weekend store{% endblock %}
+
+{% block content %}
+<div class="account-page">
+  <h1>mis cupones</h1>
+  <p class="search-note">Guarda aquí los códigos que encuentres para no olvidarlos. Los que vencen, se agotan o ya usaste se quitan solos.</p>
+
+  <form method="post" action="{% url 'coupons:save' %}" class="tw-mt-6 tw-flex tw-max-w-xl tw-flex-wrap tw-gap-3">
+    {% csrf_token %}
+    <label for="wallet-code" class="sr-only">Código del cupón</label>
+    <input id="wallet-code" type="text" name="code" maxlength="30" required placeholder="escribe el código, p. ej. FINDE10"
+           autocomplete="off" autocapitalize="characters"
+           class="tw-min-w-0 tw-flex-1 tw-rounded-lg tw-border tw-border-solid tw-border-ink/25 tw-bg-white tw-px-4 tw-py-3 tw-text-sm tw-uppercase tw-tracking-wider focus:tw-border-ink focus:tw-outline-none focus:tw-ring-2 focus:tw-ring-ink/15" />
+    <button type="submit" class="btn-primary" style="width:auto;">canjear y guardar</button>
+  </form>
+
+  <div class="tw-mt-8 tw-grid tw-gap-4 md:tw-grid-cols-2">
+    {% for saved in saved_coupons %}
+    {% with coupon=saved.coupon %}
+    <article class="tw-relative tw-flex tw-overflow-hidden tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white tw-shadow-sm">
+      {# Talón del cupón #}
+      <div class="tw-flex tw-w-28 tw-shrink-0 tw-flex-col tw-items-center tw-justify-center tw-gap-1 tw-border-0 tw-border-r-2 tw-border-dashed tw-border-ink/20 tw-bg-cocoa tw-px-2 tw-py-4 tw-text-center tw-text-cream">
+        <span class="tw-text-2xl tw-font-semibold tw-leading-none">{% if coupon.discount_type == 'porcentaje' %}{{ coupon.value|floatformat:"-2" }}%{% else %}${{ coupon.value|floatformat:"-2" }}{% endif %}</span>
+        <span class="tw-text-[10px] tw-uppercase tw-tracking-widest tw-opacity-80">descuento</span>
+      </div>
+      <div class="tw-flex tw-flex-1 tw-flex-col tw-gap-2 tw-p-4">
+        <div class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2">
+          <button type="button" data-copy="{{ coupon.code }}" title="Copiar código"
+                  class="tw-cursor-pointer tw-rounded-md tw-border tw-border-dashed tw-border-ink/40 tw-bg-cream tw-px-3 tw-py-1 tw-font-mono tw-text-sm tw-font-semibold tw-tracking-widest hover:tw-border-ink">
+            {{ coupon.code }} <span class="tw-ml-1 tw-font-sans tw-text-[10px] tw-font-normal tw-uppercase tw-tracking-wider tw-text-ink/60" data-copy-label>copiar</span>
+          </button>
+          {% if applied_code == coupon.code %}
+          <span class="tw-rounded-full tw-bg-emerald-100 tw-px-3 tw-py-1 tw-text-xs tw-text-emerald-800">aplicado en tu carrito</span>
+          {% elif saved.not_started %}
+          <span class="tw-rounded-full tw-bg-amber-100 tw-px-3 tw-py-1 tw-text-xs tw-text-amber-800">desde el {{ coupon.valid_from|date:"d/m/Y" }}</span>
+          {% endif %}
+        </div>
+        {% if coupon.description %}<p class="tw-m-0 tw-text-sm">{{ coupon.description }}</p>{% endif %}
+        <ul class="tw-m-0 tw-list-none tw-space-y-0.5 tw-p-0 tw-text-xs tw-text-ink/70">
+          <li>{% if coupon.min_order_total %}compra mínima de ${{ coupon.min_order_total|floatformat:"2g" }}{% else %}sin compra mínima{% endif %}</li>
+          <li>{% if coupon.valid_until %}vence el {{ coupon.valid_until|date:"d/m/Y \a \l\a\s H:i" }}{% else %}sin fecha de vencimiento{% endif %}</li>
+          <li>{% if saved.remaining is None %}usos ilimitados{% else %}te queda{{ saved.remaining|pluralize:"n" }} {{ saved.remaining }} uso{{ saved.remaining|pluralize }}{% endif %}{% if coupon.max_uses %} · cupón limitado, puede agotarse{% endif %}</li>
+        </ul>
+        <div class="tw-mt-auto tw-flex tw-flex-wrap tw-items-center tw-gap-4 tw-pt-2">
+          {% if applied_code != coupon.code and not saved.not_started %}
+          <form method="post" action="{% url 'carts:coupon_apply' %}">
+            {% csrf_token %}
+            <input type="hidden" name="code" value="{{ coupon.code }}" />
+            <button type="submit" class="btn-secondary">usar en mi carrito</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{% url 'coupons:remove' saved.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="link-action">quitar</button>
+          </form>
+        </div>
+      </div>
+    </article>
+    {% endwith %}
+    {% empty %}
+    <div class="tw-rounded-2xl tw-border tw-border-dashed tw-border-ink/30 tw-p-8 tw-text-center md:tw-col-span-2">
+      <p class="tw-m-0 tw-text-3xl" aria-hidden="true">🎟️</p>
+      <p class="tw-m-0 tw-mt-2">Todavía no tienes cupones guardados.</p>
+      <p class="tw-m-0 tw-mt-1 tw-text-xs tw-text-ink/60">Cuando encuentres un código, escríbelo arriba para tenerlo a mano.</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

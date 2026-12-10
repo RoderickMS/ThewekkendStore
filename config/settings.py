@@ -41,6 +41,12 @@ INSTALLED_APPS = [
     "apps.wishlist",
     "apps.reviews",
     "apps.coupons",
+    # Etapa 5: examen semestral (envíos, regalos, preguntas y guías de tallas)
+    "apps.shipping",
+    "apps.giftwrap",
+    "apps.questions",
+    "apps.sizeguides",
+    "apps.backoffice",
 ]
 
 MIDDLEWARE = [
@@ -70,6 +76,8 @@ TEMPLATES = [
                 "apps.catalog.context_processors.storefront_nav",
                 "apps.carts.context_processors.cart_summary",
                 "apps.catalog.context_processors.compare_summary",
+                "apps.questions.context_processors.pending_questions",
+                "apps.backoffice.context_processors.admin_mode",
             ],
         },
     },

@@ -67,6 +67,30 @@ class Order(models.Model):
     )
     coupon_code = models.CharField(max_length=30, blank=True, verbose_name="código de cupón")
     discount = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="descuento")
+    # Etapa 5 — envío por zona: copia del nombre y del costo aplicado.
+    shipping_zone = models.ForeignKey(
+        "shipping.ShippingZone",
+        related_name="orders",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="zona de envío",
+    )
+    shipping_zone_name = models.CharField(max_length=100, blank=True, verbose_name="zona de envío (copia)")
+    shipping_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="costo de envío")
+    # Etapa 5 — empaque de regalo y mensaje personalizado.
+    gift_wrap = models.ForeignKey(
+        "giftwrap.GiftWrapOption",
+        related_name="orders",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="empaque de regalo",
+    )
+    gift_wrap_name = models.CharField(max_length=100, blank=True, verbose_name="empaque (copia)")
+    gift_wrap_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="costo del empaque")
+    gift_message = models.CharField(max_length=200, blank=True, verbose_name="mensaje de regalo")
+    # total = subtotal - descuento + envío + empaque (siempre calculado en servidor)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     expires_at = models.DateTimeField(
         null=True,
@@ -106,6 +130,15 @@ class Order(models.Model):
 
     # Estados en los que el pedido ya fue pagado (ventas, comprobante, etc.).
     SOLD_STATUSES = (Status.PAID, Status.PREPARING, Status.SHIPPED, Status.DELIVERED)
+
+    @property
+    def is_gift(self) -> bool:
+        return bool(self.gift_wrap_name)
+
+    @property
+    def has_extras(self) -> bool:
+        """Hay filas extra (descuento, envío o empaque) entre subtotal y total."""
+        return bool(self.discount or self.shipping_zone_name or self.gift_wrap_name)
 
     @property
     def has_receipt(self) -> bool:

@@ -5,7 +5,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.forms import AddressForm
 from apps.catalog.models import ProductVariant
-from apps.coupons.services import CouponError, normalize_code, validate_coupon
+from apps.coupons.services import CouponError, normalize_code, validate_coupon, wallet_for
 from apps.inventory.services import (
     InsufficientStockError,
     get_available_stock,
@@ -17,12 +17,27 @@ from apps.orders.services import OrderError, create_order_from_cart
 from apps.payments.gateways import PayPalSandbox, PayPalSandboxError
 from apps.payments.services import PaymentError, initiate_payment
 
+from apps.giftwrap.models import MESSAGE_MAX_LENGTH as GIFT_MESSAGE_MAX
+from apps.giftwrap.services import active_options as active_gift_options
+from apps.orders.pricing import order_totals
+from apps.shipping.services import active_zones
+
+from .forms import CheckoutOptionsForm
 from .models import CartItem
 from .services import get_or_create_cart, validate_and_sync_cart
 
 
 MAX_QUANTITY_PER_LINE = 99
 COUPON_SESSION_KEY = "coupon_code"
+
+
+def _pick(objects, raw_id):
+    """Objeto de la lista cuyo pk coincide con el valor enviado (o None)."""
+    try:
+        wanted = int(raw_id)
+    except (TypeError, ValueError):
+        return None
+    return next((obj for obj in objects if obj.pk == wanted), None)
 
 
 def _parse_quantity(raw, default=1):
@@ -95,10 +110,18 @@ def cart_detail(request):
         # El total siempre se calcula en servidor con el precio vigente (T06).
         total = sum((item.subtotal for item in items), start=0)
     summary = coupon_summary(request, total) if items else {"coupon": None, "discount": 0, "subtotal": total, "total": total}
+    user = request.user
+    wallet = wallet_for(user)[0] if user.is_authenticated and not user.is_admin_role else []
     return render(
         request,
         "carts/cart_detail.html",
-        {"cart": cart, "items": items, "coupon_code_input": request.session.get(COUPON_SESSION_KEY, ""), **summary},
+        {
+            "cart": cart,
+            "items": items,
+            "coupon_code_input": request.session.get(COUPON_SESSION_KEY, ""),
+            "wallet_coupons": wallet,
+            **summary,
+        },
     )
 
 
@@ -250,13 +273,25 @@ def checkout(request):
 
     addresses = request.user.addresses.all()
     address_form = AddressForm()
+    options_form = CheckoutOptionsForm()
 
     if request.method == "POST":
+        options_form = CheckoutOptionsForm(request.POST)
+        options_ok = options_form.is_valid()
         address, address_form = _resolve_address(request, addresses)
-        if address is not None:
+        if not options_ok:
+            messages.error(request, "Revisa las opciones de envío y regalo marcadas en rojo.")
+        if address is not None and options_ok:
+            options = options_form.cleaned_data
             try:
                 order = create_order_from_cart(
-                    request.user, cart, address, coupon_code=request.session.get(COUPON_SESSION_KEY)
+                    request.user,
+                    cart,
+                    address,
+                    coupon_code=request.session.get(COUPON_SESSION_KEY),
+                    shipping_zone_id=options["zone"].pk if options["zone"] else None,
+                    gift_wrap_id=options["wrap"].pk if options["wrap"] else None,
+                    gift_message=options["gift_message"],
                 )
             except InsufficientStockError as exc:
                 messages.error(request, " ".join(exc.messages))
@@ -287,6 +322,16 @@ def checkout(request):
     )
     preselected = next((a for a in addresses if a.is_default), None) or addresses.first()
     subtotal = sum((item.subtotal for item in items), start=0)
+    summary = coupon_summary(request, subtotal)
+
+    # Etapa 5: zonas y empaques activos. El resumen inicial se calcula en
+    # servidor con la selección actual; el JS solo lo actualiza en vivo.
+    zones = list(active_zones())
+    wraps = list(active_gift_options())
+    posted = options_form.data if options_form.is_bound else {}
+    zone = _pick(zones, posted.get("shipping_zone")) or (zones[0] if zones else None)
+    wrap = _pick(wraps, posted.get("gift_wrap"))
+    totals = order_totals(subtotal, summary["discount"], zone, wrap)
     return render(
         request,
         "carts/checkout.html",
@@ -294,7 +339,16 @@ def checkout(request):
             "selected_address_id": preselected.pk if preselected else None,
             "cart": cart,
             "items": items,
-            **coupon_summary(request, subtotal),
+            **summary,
+            "total": totals.total,
+            "totals": totals,
+            "zones": zones,
+            "wraps": wraps,
+            "selected_zone": zone,
+            "selected_wrap": wrap,
+            "gift_message": posted.get("gift_message", ""),
+            "gift_message_max": GIFT_MESSAGE_MAX,
+            "options_form": options_form,
             "addresses": addresses,
             "address_form": address_form,
             "reservations": reservations,

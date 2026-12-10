@@ -103,6 +103,21 @@
     <p class="pdp-cta-note">Este producto no tiene variantes disponibles por ahora.</p>
     {% endif %}
 
+    {% if size_table %}
+    {# Etapa 5 — Módulo 4: guía de tallas y medidas de la categoría #}
+    <details class="tw-group tw-mt-6 tw-rounded-xl tw-border tw-border-solid tw-border-ink/20 tw-bg-white/70" id="guia-tallas">
+      <summary class="tw-flex tw-cursor-pointer tw-list-none tw-items-center tw-justify-between tw-gap-3 tw-px-4 tw-py-3 tw-text-xs tw-uppercase tw-tracking-wider">
+        <span>📏 guía de tallas y medidas</span>
+        <span class="tw-transition-transform group-open:tw-rotate-45" aria-hidden="true">+</span>
+      </summary>
+      <div class="tw-border-0 tw-border-t tw-border-solid tw-border-ink/10 tw-px-4 tw-pb-4 tw-pt-3">
+        <p class="tw-m-0 tw-mb-3 tw-text-sm tw-font-semibold">{{ size_table.guide.name }}</p>
+        {% if size_table.guide.description %}<p class="tw-m-0 tw-mb-3 tw-text-xs tw-leading-relaxed tw-text-ink/70">{{ size_table.guide.description|linebreaksbr }}</p>{% endif %}
+        {% include "sizeguides/_table.html" with table=size_table %}
+      </div>
+    </details>
+    {% endif %}
+
     <div class="pdp-secondary-actions">
       {% if not user.is_admin_role %}
       <form method="post" action="{% url 'wishlist:toggle' product.pk %}">
@@ -168,6 +183,53 @@
   {% empty %}
   <p class="search-note">Todavía no hay reseñas para este producto.</p>
   {% endfor %}
+</section>
+
+{# Etapa 5 — Módulo 3: preguntas y respuestas (solo aprobadas) #}
+<section class="reviews-section" id="preguntas" aria-labelledby="questions-title">
+  <div class="reviews-head">
+    <h2 id="questions-title">preguntas y respuestas</h2>
+    {% if questions %}<p class="reviews-score">{{ questions|length }} pregunta{{ questions|length|pluralize }}</p>{% endif %}
+  </div>
+
+  {% if question_form %}
+  <form method="post" action="{% url 'questions:ask' product.slug %}" class="tw-mb-6 tw-max-w-2xl tw-space-y-3">
+    {% csrf_token %}
+    <label for="{{ question_form.question.id_for_label }}" class="eyebrow">¿tienes una duda sobre este producto?</label>
+    {{ question_form.question }}
+    <div class="tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-3">
+      <small class="tw-text-ink/60">La tienda revisa cada pregunta antes de publicarla.</small>
+      <button type="submit" class="btn-primary" style="width:auto;">enviar pregunta</button>
+    </div>
+  </form>
+  {% elif not user.is_authenticated %}
+  <p class="search-note"><a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}%23preguntas" style="text-decoration:underline;">Inicia sesión</a> para hacer una pregunta sobre este producto.</p>
+  {% endif %}
+
+  {% if my_pending_questions %}
+  <div class="tw-mb-6 tw-max-w-2xl tw-rounded-xl tw-bg-amber-50 tw-px-4 tw-py-3 tw-text-sm">
+    <p class="tw-m-0 tw-mb-1 tw-font-semibold">tus preguntas en revisión</p>
+    <ul class="tw-m-0 tw-list-disc tw-pl-5">
+      {% for pending in my_pending_questions %}<li>{{ pending.question }} <small class="tw-text-ink/60">· {{ pending.created_at|date:"d/m/Y" }}</small></li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div class="tw-max-w-3xl tw-space-y-3">
+    {% for question in questions %}
+    <article class="tw-rounded-xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white/70 tw-p-4">
+      <p class="tw-m-0 tw-flex tw-gap-2 tw-text-sm"><b class="tw-shrink-0">P:</b><span>{{ question.question|linebreaksbr }}</span></p>
+      <p class="tw-m-0 tw-mt-1 tw-pl-6 tw-text-xs tw-text-ink/60">{{ question.user.first_name|default:question.user.username|lower }} · {{ question.created_at|date:"d/m/Y" }}</p>
+      {% if question.public_answer %}
+      <p class="tw-m-0 tw-mt-3 tw-flex tw-gap-2 tw-border-0 tw-border-t tw-border-dashed tw-border-ink/15 tw-pt-3 tw-text-sm"><b class="tw-shrink-0">R:</b><span>{{ question.public_answer|linebreaksbr }}<br /><small class="tw-text-ink/60">the weekend store{% if question.answered_at %} · {{ question.answered_at|date:"d/m/Y" }}{% endif %}</small></span></p>
+      {% else %}
+      <p class="tw-m-0 tw-mt-2 tw-pl-6 tw-text-xs tw-italic tw-text-ink/60">La tienda aún no ha respondido esta pregunta.</p>
+      {% endif %}
+    </article>
+    {% empty %}
+    <p class="search-note">Todavía no hay preguntas publicadas sobre este producto.</p>
+    {% endfor %}
+  </div>
 </section>
 
 {# C02: productos relacionados #}

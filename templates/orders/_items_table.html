@@ -14,9 +14,11 @@
     {% endfor %}
   </tbody>
   <tfoot>
-    {% if order.discount %}
+    {% if order.has_extras %}
     <tr><td colspan="3">subtotal</td><td class="num">${{ order.subtotal|floatformat:"2g" }}</td></tr>
-    <tr><td colspan="3">descuento ({{ order.coupon_code }})</td><td class="num">−${{ order.discount|floatformat:"2g" }}</td></tr>
+    {% if order.discount %}<tr><td colspan="3">descuento ({{ order.coupon_code }})</td><td class="num">−${{ order.discount|floatformat:"2g" }}</td></tr>{% endif %}
+    {% if order.shipping_zone_name %}<tr><td colspan="3">envío ({{ order.shipping_zone_name|lower }})</td><td class="num">{% if order.shipping_cost %}${{ order.shipping_cost|floatformat:"2g" }}{% else %}gratis{% endif %}</td></tr>{% endif %}
+    {% if order.gift_wrap_name %}<tr><td colspan="3">empaque de regalo ({{ order.gift_wrap_name|lower }})</td><td class="num">${{ order.gift_wrap_cost|floatformat:"2g" }}</td></tr>{% endif %}
     {% endif %}
     <tr><td colspan="3">total</td><td class="num"><b>${{ order.total|floatformat:"2g" }}</b></td></tr>
   </tfoot>

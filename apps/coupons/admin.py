@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Coupon
+from .models import Coupon, SavedCoupon
 from .services import _active_uses
 
 
@@ -23,3 +23,10 @@ class CouponAdmin(admin.ModelAdmin):
     @admin.display(description="usos vigentes")
     def uses_display(self, obj):
         return _active_uses(obj)
+
+
+@admin.register(SavedCoupon)
+class SavedCouponAdmin(admin.ModelAdmin):
+    list_display = ("coupon", "user", "saved_at")
+    list_filter = ("coupon",)
+    search_fields = ("coupon__code", "user__username")

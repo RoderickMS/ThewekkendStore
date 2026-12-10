@@ -1,0 +1,57 @@
+{% extends "panel/base_panel.html" %}
+
+{% block title %}cupones — panel administrativo{% endblock %}
+
+{% block panel_content %}
+<div class="tw-mb-6 tw-flex tw-flex-wrap tw-items-end tw-justify-between tw-gap-4">
+  <div>
+    <h1 class="tw-mb-1">cupones</h1>
+    <p class="search-note tw-m-0">«Usos» cuenta pedidos que aplicaron el cupón (sin los cancelados). «Guardados» son clientes que lo tienen en «mis cupones».</p>
+  </div>
+  <a href="{% url 'backoffice:coupon_create' %}" class="btn-primary" style="width:auto;">+ nuevo cupón</a>
+</div>
+
+{% if coupons %}
+<div class="tw-overflow-x-auto tw-rounded-2xl tw-border tw-border-solid tw-border-ink/15 tw-bg-white">
+  <table class="tw-w-full tw-border-collapse tw-text-sm">
+    <thead class="tw-bg-cream tw-text-left tw-text-xs tw-uppercase tw-tracking-wider">
+      <tr>
+        <th class="tw-px-4 tw-py-3">código</th>
+        <th class="tw-px-4 tw-py-3">descuento</th>
+        <th class="tw-hidden tw-px-4 tw-py-3 md:tw-table-cell">vigencia</th>
+        <th class="tw-px-4 tw-py-3 tw-text-right">usos</th>
+        <th class="tw-hidden tw-px-4 tw-py-3 tw-text-right md:tw-table-cell">guardados</th>
+        <th class="tw-px-4 tw-py-3">estado</th>
+        <th class="tw-px-4 tw-py-3"><span class="sr-only">acciones</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for coupon in coupons %}
+      <tr class="tw-border-0 tw-border-t tw-border-solid tw-border-ink/10 {% if not coupon.is_active %}tw-text-ink/50{% endif %}">
+        <td class="tw-px-4 tw-py-3"><b class="tw-font-mono">{{ coupon.code }}</b>{% if coupon.description %}<br /><small>{{ coupon.description }}</small>{% endif %}</td>
+        <td class="tw-px-4 tw-py-3">{{ coupon.label }}{% if coupon.min_order_total %}<br /><small>compra mínima ${{ coupon.min_order_total|floatformat:"2g" }}</small>{% endif %}</td>
+        <td class="tw-hidden tw-px-4 tw-py-3 md:tw-table-cell">
+          desde {{ coupon.valid_from|date:"d/m/Y H:i" }}<br />
+          {% if coupon.valid_until %}hasta {{ coupon.valid_until|date:"d/m/Y H:i" }}{% if coupon.expired %} <span class="tw-text-red-700">· vencido</span>{% endif %}{% else %}sin fecha de fin{% endif %}
+        </td>
+        <td class="tw-px-4 tw-py-3 tw-text-right">{{ coupon.use_count }}{% if coupon.max_uses %} / {{ coupon.max_uses }}{% endif %}</td>
+        <td class="tw-hidden tw-px-4 tw-py-3 tw-text-right md:tw-table-cell">{{ coupon.saved_count }}</td>
+        <td class="tw-px-4 tw-py-3">{% include "panel/_state_pill.html" with on=coupon.is_active %}</td>
+        <td class="tw-px-4 tw-py-3">
+          <div class="tw-flex tw-items-center tw-justify-end tw-gap-3">
+            <a href="{% url 'backoffice:coupon_edit' coupon.pk %}" class="link-action">editar</a>
+            <form method="post" action="{% url 'backoffice:coupon_toggle' coupon.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="link-action">{% if coupon.is_active %}desactivar{% else %}activar{% endif %}</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="tw-rounded-2xl tw-border tw-border-dashed tw-border-ink/30 tw-p-8 tw-text-center"><p class="tw-m-0">Todavía no hay cupones.</p></div>
+{% endif %}
+{% endblock %}

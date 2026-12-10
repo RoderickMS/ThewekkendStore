@@ -18,6 +18,8 @@
         <td style="padding:6px 0;border-bottom:1px solid #e2dad5;text-align:right;">${{ item.subtotal|floatformat:2 }}</td></tr>
     {% endfor %}
     {% if order.discount %}<tr><td style="padding:6px 0;">descuento ({{ order.coupon_code }})</td><td style="padding:6px 0;text-align:right;">-${{ order.discount|floatformat:2 }}</td></tr>{% endif %}
+    {% if order.shipping_zone_name %}<tr><td style="padding:6px 0;">envío ({{ order.shipping_zone_name|lower }})</td><td style="padding:6px 0;text-align:right;">{% if order.shipping_cost %}${{ order.shipping_cost|floatformat:2 }}{% else %}gratis{% endif %}</td></tr>{% endif %}
+    {% if order.gift_wrap_name %}<tr><td style="padding:6px 0;">empaque de regalo ({{ order.gift_wrap_name|lower }})</td><td style="padding:6px 0;text-align:right;">${{ order.gift_wrap_cost|floatformat:2 }}</td></tr>{% endif %}
     <tr><td style="padding:10px 0;"><b>total</b></td><td style="padding:10px 0;text-align:right;"><b>${{ order.total|floatformat:2 }}</b></td></tr>
   </table>
   <p><a href="{{ order_url }}" style="display:inline-block;padding:10px 20px;border-radius:100px;background:#2f211d;color:#fff;text-decoration:none;font-size:12px;text-transform:uppercase;letter-spacing:.06em;">ver pedido</a>
