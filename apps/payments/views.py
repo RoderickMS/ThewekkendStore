@@ -8,7 +8,7 @@ from apps.orders.services import expire_pending_orders
 
 from .gateways import PayPalSandbox, PayPalSandboxError
 from .models import Payment
-from .services import PaymentError, initiate_payment, process_payment
+from .services import PaymentError, cancel_payment, initiate_payment, process_payment
 
 
 @login_required
@@ -50,5 +50,9 @@ def paypal_cancel(request):
     payment = get_object_or_404(Payment.objects.select_related("order"),
                                 reference=reference, provider=PayPalSandbox.name,
                                 order__user=request.user)
-    messages.info(request, "Regresaste de PayPal sin confirmar el pago. Puedes continuar mientras el pedido siga vigente.")
+    payment = cancel_payment(reference, request.user)
+    if payment.status == Payment.Status.CANCELLED:
+        messages.info(request, "Cancelaste el pago en PayPal. Tu pedido sigue reservado: puedes reintentar mientras esté vigente.")
+    else:
+        messages.info(request, "Regresaste de PayPal sin confirmar el pago.")
     return redirect("orders:detail", number=payment.order.number)

@@ -376,6 +376,27 @@ class OrderViewsTests(FakePayPalMixin, TestCase):
         self.assertRedirects(response, reverse("orders:detail", args=[order.number]))
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.PENDING_PAYMENT)
+        self.assertEqual(order.payment.status, Payment.Status.CANCELLED)
+        self.assertTrue(StockReservation.objects.filter(order=order, is_active=True).exists())
+
+        # Se puede reintentar: se abre una orden nueva en PayPal y se paga.
+        self.client.post(reverse("payments:start", args=[order.number]))
+        order.payment.refresh_from_db()
+        self.assertEqual(order.payment.status, Payment.Status.PENDING)
+        self.client.get(reverse("payments:paypal_return"), {"token": order.payment.reference})
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PAID)
+
+    def test_cancel_return_after_payment_changes_nothing(self):
+        self.client.post(reverse("carts:add"), {"variant_id": self.variant.pk, "quantity": 1})
+        self.client.post(reverse("carts:checkout"), {"address_id": self.address.pk})
+        order = Order.objects.get()
+        ref = order.payment.reference
+        self.client.get(reverse("payments:paypal_return"), {"token": ref})
+        self.client.get(reverse("payments:paypal_cancel"), {"token": ref})
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PAID)
+        self.assertEqual(order.payment.status, Payment.Status.SUCCESS)
 
     def test_customer_cancel_via_http(self):
         self.client.post(reverse("carts:add"), {"variant_id": self.variant.pk, "quantity": 1})
