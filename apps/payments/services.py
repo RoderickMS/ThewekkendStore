@@ -190,6 +190,25 @@ def process_payment(reference, user, action) -> PaymentOutcome:
         return _fail_for_stock(order_id, reference, " ".join(exc.messages))
 
 
+def cancel_payment(reference, user) -> Payment:
+    """El comprador volvió de PayPal con «Cancelar»: el intento queda
+    cancelado y el pedido sigue pendiente (con su reserva) para reintentar.
+
+    Solo afecta un intento pendiente con esa misma referencia; si ya se pagó,
+    falló o fue reemplazado, no cambia nada. Lanza `Payment.DoesNotExist` si
+    la referencia no es del usuario.
+    """
+    found = Payment.objects.get(reference=reference, order__user=user)
+    with transaction.atomic():
+        Order.objects.select_for_update().get(pk=found.order_id)
+        payment = Payment.objects.select_for_update().get(pk=found.pk)
+        if payment.reference == reference and payment.status == Payment.Status.PENDING:
+            payment.status = Payment.Status.CANCELLED
+            payment.detail = "El comprador canceló el pago en PayPal."
+            payment.save(update_fields=["status", "detail"])
+    return payment
+
+
 def _fail_for_stock(order_id, reference, reason) -> PaymentOutcome:
     """Sin stock al confirmar: no hubo cobro; se cancela el pedido."""
     with transaction.atomic():

@@ -1,0 +1,15 @@
+{% extends "base/base.html" %}
+
+{% block title %}Página no encontrada — the weekend store{% endblock %}
+
+{% block content %}
+<div class="account-page error-page">
+  <p class="eyebrow">error 404</p>
+  <h1>no encontramos esta página</h1>
+  <p>Puede que el enlace esté mal escrito, que el producto ya no esté disponible o que el pedido no pertenezca a tu cuenta.</p>
+  <div class="error-actions">
+    <a href="{% url 'catalog:shop' %}" class="btn-secondary">ir a la tienda</a>
+    <a href="{% url 'catalog:home' %}" class="link-action">volver al inicio</a>
+  </div>
+</div>
+{% endblock %}

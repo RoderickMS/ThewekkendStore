@@ -10,3 +10,12 @@ def storefront_nav(request):
         .order_by("order", "name")
     )
     return {"nav_categories": categories}
+
+
+def compare_summary(request):
+    """Cantidad de productos en la comparación (C04), guardada en sesión."""
+    from .compare import SESSION_KEY
+
+    session = getattr(request, "session", None)
+    ids = session.get(SESSION_KEY, []) if session is not None else []
+    return {"compare_count": len(ids)}

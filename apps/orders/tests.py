@@ -1,10 +1,11 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from unittest import mock
+
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.formats import number_format
 
 from apps.carts.models import CartItem
 from apps.inventory.models import StockMovement, StockReservation
@@ -20,11 +21,13 @@ from apps.orders.services import (
 )
 from apps.payments.models import Payment
 from apps.payments.services import initiate_payment, process_payment
-from apps.testing import fill_cart, make_address, make_user, make_variant
+from apps.payments.gateways import PayPalSandboxError
+from apps.testing import FakePayPal, FakePayPalMixin, fill_cart, make_address, make_user, make_variant
 
 
-class OrderFlowTests(TestCase):
+class OrderFlowTests(FakePayPalMixin, TestCase):
     def setUp(self):
+        super().setUp()
         self.variant = make_variant(stock=5, price="12.50", name="Sérum")
         self.user = make_user("ana")
         self.address = make_address(self.user)
@@ -115,7 +118,8 @@ class OrderFlowTests(TestCase):
         order = self.new_order()
         payment = initiate_payment(order)
         first_ref = payment.reference
-        outcome = process_payment(first_ref, self.user, "decline")
+        FakePayPal.next_status = "DECLINED"
+        outcome = process_payment(first_ref, self.user, "approve")
         self.assertFalse(outcome.ok)
         order.refresh_from_db()
         payment.refresh_from_db()
@@ -125,6 +129,7 @@ class OrderFlowTests(TestCase):
         self.assertEqual(self.variant.stock_quantity, 5)
         self.assertTrue(StockReservation.objects.filter(order=order, is_active=True).exists())
 
+        FakePayPal.next_status = "COMPLETED"
         retry = initiate_payment(order)
         self.assertNotEqual(retry.reference, first_ref)
         # el intento viejo ya no existe: no se puede aprobar ni por error
@@ -135,10 +140,18 @@ class OrderFlowTests(TestCase):
     def test_cancelled_at_gateway_keeps_order_pending(self):
         order = self.new_order()
         ref = initiate_payment(order).reference
-        process_payment(ref, self.user, "cancel")
+        FakePayPal.next_status = "CANCELLED"
+        outcome = process_payment(ref, self.user, "approve")
+        self.assertFalse(outcome.ok)
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.PENDING_PAYMENT)
         self.assertEqual(order.payment.status, Payment.Status.CANCELLED)
+        self.assertTrue(StockReservation.objects.filter(order=order, is_active=True).exists())
+
+    def test_only_approve_action_is_accepted(self):
+        ref = initiate_payment(self.new_order()).reference
+        with self.assertRaises(Exception):
+            process_payment(ref, self.user, "decline")
 
     def test_other_user_cannot_pay_my_order(self):
         ref = initiate_payment(self.new_order()).reference
@@ -270,10 +283,11 @@ class OrderFlowTests(TestCase):
         self.assertEqual(order.status, Order.Status.PAID)
 
 
-class OrderViewsTests(TestCase):
-    """Flujo completo por HTTP: checkout -> simulador PayPal -> historial."""
+class OrderViewsTests(FakePayPalMixin, TestCase):
+    """Flujo completo por HTTP: checkout -> PayPal Sandbox (falso) -> historial."""
 
     def setUp(self):
+        super().setUp()
         self.variant = make_variant(stock=4, price="20.00", name="Bálsamo")
         self.user = make_user("ana")
         self.address = make_address(self.user)
@@ -288,16 +302,15 @@ class OrderViewsTests(TestCase):
         response = self.client.post(reverse("carts:checkout"), {"address_id": self.address.pk})
         order = Order.objects.get()
         payment = order.payment
-        self.assertRedirects(response, reverse("payments:paypal", args=[payment.reference]))
-
-        sim = self.client.get(reverse("payments:paypal", args=[payment.reference]))
-        self.assertContains(sim, "pasarela de pago de pruebas")
-        # los importes se muestran con el formato numérico del idioma activo
-        self.assertContains(sim, number_format(Decimal("40"), decimal_pos=2))
-
-        done = self.client.post(
-            reverse("payments:paypal_resolve", args=[payment.reference]), {"action": "approve"}
+        # El comprador se envía a PayPal Sandbox (sitio externo).
+        self.assertRedirects(
+            response,
+            FakePayPal().approval_url(payment.reference),
+            fetch_redirect_response=False,
         )
+
+        # PayPal regresa con ?token=<referencia> y el servidor captura.
+        done = self.client.get(reverse("payments:paypal_return"), {"token": payment.reference})
         self.assertRedirects(done, reverse("orders:detail", args=[order.number]))
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.PAID)
@@ -330,11 +343,13 @@ class OrderViewsTests(TestCase):
         self.client.logout()
         self.client.force_login(make_user("intruso"))
         self.assertEqual(self.client.get(reverse("orders:detail", args=[order.number])).status_code, 404)
-        self.assertEqual(self.client.get(reverse("payments:paypal", args=[ref])).status_code, 404)
         self.assertEqual(
-            self.client.post(reverse("payments:paypal_resolve", args=[ref]), {"action": "approve"}).status_code,
-            404,
+            self.client.get(reverse("payments:paypal_return"), {"token": ref}).status_code, 404
         )
+        self.assertEqual(
+            self.client.get(reverse("payments:paypal_cancel"), {"token": ref}).status_code, 404
+        )
+        self.assertEqual(self.client.post(reverse("payments:start", args=[order.number])).status_code, 404)
         self.assertEqual(self.client.post(reverse("orders:cancel", args=[order.number])).status_code, 404)
         self.assertNotIn(order.number, self.client.get(reverse("orders:list")).content.decode())
 
@@ -343,12 +358,45 @@ class OrderViewsTests(TestCase):
         for url in (reverse("orders:list"), reverse("carts:checkout")):
             self.assertEqual(self.client.get(url).status_code, 302)
 
-    def test_simulator_disabled_by_setting(self):
+    def test_paypal_api_error_keeps_order_and_shows_message(self):
+        """T09: si PayPal no responde, el pedido queda pendiente y se avisa."""
+        self.client.post(reverse("carts:add"), {"variant_id": self.variant.pk, "quantity": 1})
+        with mock.patch.object(FakePayPal, "create_order", side_effect=PayPalSandboxError("PayPal caído")):
+            response = self.client.post(reverse("carts:checkout"), {"address_id": self.address.pk}, follow=True)
+        order = Order.objects.get()
+        self.assertEqual(order.status, Order.Status.PENDING_PAYMENT)
+        self.assertContains(response, "PayPal caído")
+        self.assertEqual(response.redirect_chain[-1][0], reverse("orders:detail", args=[order.number]))
+
+    def test_cancel_return_from_paypal_keeps_order_pending(self):
         self.client.post(reverse("carts:add"), {"variant_id": self.variant.pk, "quantity": 1})
         self.client.post(reverse("carts:checkout"), {"address_id": self.address.pk})
-        ref = Order.objects.get().payment.reference
-        with self.settings(PAYMENT_GATEWAY="otra"):
-            self.assertEqual(self.client.get(reverse("payments:paypal", args=[ref])).status_code, 404)
+        order = Order.objects.get()
+        response = self.client.get(reverse("payments:paypal_cancel"), {"token": order.payment.reference})
+        self.assertRedirects(response, reverse("orders:detail", args=[order.number]))
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PENDING_PAYMENT)
+        self.assertEqual(order.payment.status, Payment.Status.CANCELLED)
+        self.assertTrue(StockReservation.objects.filter(order=order, is_active=True).exists())
+
+        # Se puede reintentar: se abre una orden nueva en PayPal y se paga.
+        self.client.post(reverse("payments:start", args=[order.number]))
+        order.payment.refresh_from_db()
+        self.assertEqual(order.payment.status, Payment.Status.PENDING)
+        self.client.get(reverse("payments:paypal_return"), {"token": order.payment.reference})
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PAID)
+
+    def test_cancel_return_after_payment_changes_nothing(self):
+        self.client.post(reverse("carts:add"), {"variant_id": self.variant.pk, "quantity": 1})
+        self.client.post(reverse("carts:checkout"), {"address_id": self.address.pk})
+        order = Order.objects.get()
+        ref = order.payment.reference
+        self.client.get(reverse("payments:paypal_return"), {"token": ref})
+        self.client.get(reverse("payments:paypal_cancel"), {"token": ref})
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PAID)
+        self.assertEqual(order.payment.status, Payment.Status.SUCCESS)
 
     def test_customer_cancel_via_http(self):
         self.client.post(reverse("carts:add"), {"variant_id": self.variant.pk, "quantity": 1})
@@ -359,8 +407,9 @@ class OrderViewsTests(TestCase):
         self.assertEqual(order.status, Order.Status.CANCELLED)
 
 
-class AdminPanelTests(TestCase):
+class AdminPanelTests(FakePayPalMixin, TestCase):
     def setUp(self):
+        super().setUp()
         self.admin = make_user("jefe", role="administrador")
         self.customer = make_user("ana")
         self.variant = make_variant(stock=3, price="5.00", threshold=3, name="Gloss")

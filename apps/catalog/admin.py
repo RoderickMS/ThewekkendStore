@@ -62,6 +62,7 @@ class ProductAdmin(admin.ModelAdmin):
     search_fields = ("name", "description", "short_description")
     prepopulated_fields = {"slug": ("name",)}
     inlines = [ProductImageInline, ProductVariantInline]
+    autocomplete_fields = ["related_products"]  # C02
     actions = ["activate_products", "deactivate_products"]
 
     @admin.display(description="Stock total")

@@ -37,6 +37,10 @@ INSTALLED_APPS = [
     "apps.carts",
     "apps.orders",
     "apps.payments",
+    # Etapa 4: extras (S06, C03, C01)
+    "apps.wishlist",
+    "apps.reviews",
+    "apps.coupons",
 ]
 
 MIDDLEWARE = [
@@ -65,6 +69,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "apps.catalog.context_processors.storefront_nav",
                 "apps.carts.context_processors.cart_summary",
+                "apps.catalog.context_processors.compare_summary",
             ],
         },
     },
@@ -152,10 +157,22 @@ MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
-# --- Correo ( backend simple configurable) -------------------------------
+# --- Correo (S04: consola en desarrollo, configurable a SMTP real) ----------
 
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@theweekendstore.local")
+# Solo se usan con EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=25)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
+
+# Notificaciones de pedidos (S04): se pueden apagar sin tocar código.
+ORDER_EMAIL_NOTIFICATIONS = env.bool("ORDER_EMAIL_NOTIFICATIONS", default=True)
+# URL pública del sitio, para los enlaces de los correos.
+SITE_URL = env("SITE_URL", default="http://127.0.0.1:8000")
 
 
 # --- Pedidos y pagos (Etapa 3) -------------------------------------------------
@@ -171,3 +188,23 @@ PAYPAL_ENV = env("PAYPAL_ENV", default="sandbox")
 PAYPAL_CLIENT_ID = env("PAYPAL_CLIENT_ID", default="")
 PAYPAL_CLIENT_SECRET = env("PAYPAL_CLIENT_SECRET", default="")
 PAYPAL_RETURN_BASE_URL = env("PAYPAL_RETURN_BASE_URL", default="http://127.0.0.1:8000")
+
+
+# --- Registro de errores (T09) -------------------------------------------------
+
+# Los errores de vistas (500), de correo y de PayPal se registran en consola
+# con el detalle técnico; al usuario solo se le muestra un mensaje claro.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simple": {"format": "[{asctime}] {levelname} {name}: {message}", "style": "{"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "simple"},
+    },
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+        "apps": {"handlers": ["console"], "level": env("APP_LOG_LEVEL", default="INFO"), "propagate": False},
+    },
+}

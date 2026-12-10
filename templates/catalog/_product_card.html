@@ -25,7 +25,7 @@
     </div>
     <div class="name-row">
       <h3><a href="{% url 'catalog:product_detail' product.slug %}">{{ product.name|lower }}</a></h3>
-      <span>${{ product.base_price|floatformat:2|intcomma }}</span>
+      <span>${{ product.base_price|floatformat:"2g" }}</span>
     </div>
     <p>{{ product.short_description }}</p>
     <a class="mobile-buy" href="{% url 'catalog:product_detail' product.slug %}">ver {{ product.name|lower }} — ${{ product.base_price|floatformat:2 }}</a>

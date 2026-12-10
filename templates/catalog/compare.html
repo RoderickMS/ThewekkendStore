@@ -1,0 +1,66 @@
+{% extends "base/base.html" %}
+{% load humanize %}
+
+{% block title %}comparar productos — the weekend store{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <p class="breadcrumbs"><a href="{% url 'catalog:home' %}">inicio</a> / comparar</p>
+  <h1>comparar</h1>
+  <p class="search-note">hasta {{ max_items }} productos de una misma categoría</p>
+</div>
+
+<section class="compare-section">
+  {% if products %}
+  <div class="compare-toolbar">
+    <span>{{ products|length }} de {{ max_items }} · {{ products.0.category.name|lower }}</span>
+    <form method="post" action="{% url 'catalog:compare_clear' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-secondary">vaciar comparación</button>
+    </form>
+  </div>
+  <div class="table-scroll">
+    <table class="data-table compare-table">
+      <thead>
+        <tr>
+          <th scope="col"><span class="sr-only">atributo</span></th>
+          {% for product in products %}
+          <th scope="col">
+            <a href="{{ product.get_absolute_url }}" class="compare-product">
+              {% with image=product.primary_image %}
+              <img src="{% if image %}{{ image.image.url }}{% else %}https://ext.same-assets.com/2333917560/3016023437.jpeg{% endif %}" alt="{{ product.name }}" />
+              {% endwith %}
+              <span>{{ product.name|lower }}</span>
+            </a>
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">precio</th>{% for p in products %}<td>{% if p.compare_min_price == p.compare_max_price %}${{ p.compare_min_price|floatformat:"2g" }}{% else %}${{ p.compare_min_price|floatformat:"2g" }} – ${{ p.compare_max_price|floatformat:"2g" }}{% endif %}</td>{% endfor %}</tr>
+        <tr><th scope="row">categoría</th>{% for p in products %}<td>{{ p.category.name|lower }}</td>{% endfor %}</tr>
+        <tr><th scope="row">disponibilidad</th>{% for p in products %}<td>{% if p.is_purchasable %}<span class="status-pill status-pagado">disponible</span>{% else %}<span class="status-pill status-cancelado">agotado</span>{% endif %}</td>{% endfor %}</tr>
+        <tr><th scope="row">variantes</th>{% for p in products %}<td>{% for v in p.compare_variants %}{{ v.label }}{% if not v.is_in_stock %} <small>(agotada)</small>{% endif %}{% if not forloop.last %}<br />{% endif %}{% empty %}—{% endfor %}</td>{% endfor %}</tr>
+        <tr><th scope="row">calificación</th>{% for p in products %}<td>{% if p.compare_rating.count %}{{ p.compare_rating.average }} / 5 <small>({{ p.compare_rating.count }})</small>{% else %}<small>sin reseñas</small>{% endif %}</td>{% endfor %}</tr>
+        <tr><th scope="row">descripción</th>{% for p in products %}<td>{{ p.short_description|default:"—" }}</td>{% endfor %}</tr>
+        <tr><th scope="row"><span class="sr-only">acciones</span></th>{% for p in products %}<td>
+          <a href="{{ p.get_absolute_url }}" class="btn-secondary">ver</a>
+          <form method="post" action="{% url 'catalog:compare_remove' p.pk %}" class="inline-form">
+            {% csrf_token %}
+            <button type="submit" class="link-action">quitar</button>
+          </form>
+        </td>{% endfor %}</tr>
+      </tbody>
+    </table>
+  </div>
+  {% if products|length < max_items %}
+  <p class="search-note"><a href="{{ products.0.category.get_absolute_url }}" style="text-decoration:underline;">agregar más de {{ products.0.category.name|lower }}</a></p>
+  {% endif %}
+  {% else %}
+  <div class="empty-state">
+    <p>Aún no agregaste productos a la comparación. Usa «+ comparar» en la ficha de un producto.</p>
+    <a href="{% url 'catalog:shop' %}" class="btn-secondary">ir a la tienda</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

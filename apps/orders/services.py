@@ -27,6 +27,7 @@ from apps.inventory.services import (
 from apps.payments.models import Payment
 
 from .models import Order, OrderItem, OrderStatusHistory
+from .notifications import queue_status_email
 
 
 class OrderError(Exception):
@@ -62,7 +63,7 @@ def format_address(address) -> str:
 
 
 @transaction.atomic
-def create_order_from_cart(user, cart, address):
+def create_order_from_cart(user, cart, address, coupon_code=None):
     """Crea un pedido `pendiente_pago` desde el carrito del usuario.
 
     Todo ocurre en una transacción: bloqueo de variantes, validación del
@@ -72,6 +73,10 @@ def create_order_from_cart(user, cart, address):
 
     Un cliente solo tiene un pedido pendiente a la vez: al iniciar otro
     checkout, los pendientes anteriores se cancelan y liberan su reserva.
+
+    `coupon_code` (C01, opcional): se valida con la fila del cupón bloqueada
+    y el descuento se calcula aquí; si el cupón ya no aplica se lanza
+    `OrderError` y no se crea nada.
     """
     if address.user_id != user.pk:
         raise OrderError("La dirección seleccionada no pertenece a tu cuenta.")
@@ -112,6 +117,16 @@ def create_order_from_cart(user, cart, address):
         subtotal += line_total
         lines.append((variant, item.quantity, unit_price, line_total))
 
+    coupon, discount = None, Decimal("0")
+    if coupon_code:
+        from apps.coupons.services import CouponError, validate_coupon
+
+        try:
+            result = validate_coupon(coupon_code, user, subtotal, lock=True)
+        except CouponError as exc:
+            raise OrderError(f"{exc} Quita o cambia el cupón para continuar.") from exc
+        coupon, discount = result.coupon, result.discount
+
     order = Order.objects.create(
         user=user,
         address=address,
@@ -120,7 +135,10 @@ def create_order_from_cart(user, cart, address):
         shipping_phone=address.phone,
         status=Order.Status.PENDING_PAYMENT,
         subtotal=subtotal,
-        total=subtotal,
+        coupon=coupon,
+        coupon_code=coupon.code if coupon else "",
+        discount=discount,
+        total=subtotal - discount,
         expires_at=expires_at,
     )
     OrderItem.objects.bulk_create(
@@ -151,6 +169,7 @@ def create_order_from_cart(user, cart, address):
         to_status=order.status,
         changed_by=user,
     )
+    queue_status_email(order, order.status)  # S04: confirmación del pedido
     return order
 
 
@@ -207,6 +226,7 @@ def change_status(order, new_status, *, user=None, note="", expected_status=None
         changed_by=user,
         note=note[:255],
     )
+    queue_status_email(order, new_status, note=note)  # S04
     return order
 
 

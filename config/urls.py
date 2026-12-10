@@ -9,6 +9,9 @@ urlpatterns = [
     path("carrito/", include("apps.carts.urls")),
     path("pedidos/", include("apps.orders.urls")),
     path("pagos/", include("apps.payments.urls")),
+    # Etapa 4: favoritos (S06) y reseñas (C03)
+    path("favoritos/", include("apps.wishlist.urls")),
+    path("resenas/", include("apps.reviews.urls")),
     # Panel administrativo (M19, M21). Van antes que catalog, que define /panel/.
     path("panel/pedidos/", include("apps.orders.panel_urls")),
     path("panel/stock/", include("apps.inventory.urls")),

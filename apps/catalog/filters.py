@@ -151,3 +151,96 @@ def querystring_without_page(request) -> str:
     params = request.GET.copy()
     params.pop("page", None)
     return params.urlencode()
+
+
+# --- S01 (Etapa 4): filtros de precio, disponibilidad y orden ------------------
+
+SORT_OPTIONS = [
+    ("nombre", "nombre (a-z)"),
+    ("precio-asc", "precio: menor a mayor"),
+    ("precio-desc", "precio: mayor a menor"),
+    ("nuevos", "más nuevos"),
+]
+_SORT_FIELDS = {
+    "nombre": ("name",),
+    "precio-asc": ("base_price", "name"),
+    "precio-desc": ("-base_price", "name"),
+    "nuevos": ("-created_at", "name"),
+}
+MAX_PRICE_FILTER = 1_000_000
+
+
+@dataclass
+class ListingFilters:
+    """Filtros adicionales del listado. Se validan en el servidor: un valor
+    inválido se ignora y se explica en `errors` (M22), nunca rompe la búsqueda."""
+
+    min_price: object = None
+    max_price: object = None
+    in_stock: bool = False
+    sort: str = "nombre"
+    errors: list = field(default_factory=list)
+
+    @property
+    def active(self) -> bool:
+        return self.min_price is not None or self.max_price is not None or self.in_stock
+
+    @property
+    def ordering(self):
+        return _SORT_FIELDS.get(self.sort, _SORT_FIELDS["nombre"])
+
+
+def _parse_price(raw, label, errors):
+    from decimal import Decimal, InvalidOperation
+
+    raw = (raw or "").strip().replace(",", ".")
+    if not raw:
+        return None
+    try:
+        value = Decimal(raw)
+    except InvalidOperation:
+        errors.append(f"El precio {label} debe ser un número (ej. 25 o 25.50).")
+        return None
+    if not value.is_finite() or value < 0 or value > MAX_PRICE_FILTER:
+        errors.append(f"El precio {label} debe estar entre 0 y {MAX_PRICE_FILTER:,}.")
+        return None
+    return value
+
+
+def parse_listing_filters(request) -> ListingFilters:
+    errors = []
+    min_price = _parse_price(request.GET.get("precio_min"), "mínimo", errors)
+    max_price = _parse_price(request.GET.get("precio_max"), "máximo", errors)
+    if min_price is not None and max_price is not None and min_price > max_price:
+        errors.append("El precio mínimo no puede ser mayor que el máximo; se ignoró el rango.")
+        min_price = max_price = None
+    sort = request.GET.get("orden", "nombre")
+    if sort not in _SORT_FIELDS:
+        sort = "nombre"
+    return ListingFilters(
+        min_price=min_price,
+        max_price=max_price,
+        in_stock=request.GET.get("disponible") == "1",
+        sort=sort,
+        errors=errors,
+    )
+
+
+def apply_listing_filters(products, filters: ListingFilters):
+    from django.db.models import Exists, OuterRef
+
+    from .models import ProductVariant
+
+    if filters.min_price is not None:
+        products = products.filter(base_price__gte=filters.min_price)
+    if filters.max_price is not None:
+        products = products.filter(base_price__lte=filters.max_price)
+    if filters.in_stock:
+        products = products.filter(
+            Exists(
+                ProductVariant.objects.filter(
+                    product=OuterRef("pk"), is_active=True, stock_quantity__gt=0
+                )
+            )
+        )
+    return products

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#49322a" />
   <meta name="description" content="{% block meta_description %}The Weekend Store — comercio electrónico con catálogo, inventario y pedidos reales, con la estética editorial de Rhode.{% endblock %}" />
   <title>{% block title %}the weekend store{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261110" />
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261202" />
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -41,6 +41,7 @@
             {% else %}
               <a href="{% url 'accounts:profile' %}" role="menuitem">mi perfil</a>
               <a href="{% url 'orders:list' %}" role="menuitem">mis pedidos</a>
+              <a href="{% url 'wishlist:list' %}" role="menuitem">favoritos</a>
             {% endif %}
             <form action="{% url 'accounts:logout' %}" method="post">{% csrf_token %}<button type="submit" role="menuitem">cerrar sesión</button></form>
           </div>
@@ -48,12 +49,13 @@
       {% else %}
         <a href="{% url 'accounts:login' %}" class="desktop-only">ingresar</a>
       {% endif %}
+      {% if compare_count %}<a href="{% url 'catalog:compare' %}" class="desktop-only">comparar ({{ compare_count }})</a>{% endif %}
       <a href="{% url 'carts:detail' %}">carrito ({{ cart_count }})</a>
     </nav>
   </header>
 
   {% if messages %}
-    <ul class="messages" style="max-width:700px;margin:0 auto;padding:16px 20px 0;">
+    <ul class="messages site-messages" role="status" aria-live="polite">
       {% for message in messages %}
         <li class="{{ message.tags }}">{{ message }}</li>
       {% endfor %}
@@ -89,6 +91,7 @@
           {% else %}
             <a href="{% url 'accounts:profile' %}">mi perfil</a>
             <a href="{% url 'orders:list' %}">mis pedidos</a>
+            <a href="{% url 'wishlist:list' %}">favoritos</a>
           {% endif %}
           <form action="{% url 'accounts:logout' %}" method="post">{% csrf_token %}<button type="submit">cerrar sesión</button></form>
         {% else %}
@@ -122,12 +125,14 @@
     <nav>
       <a href="{% url 'catalog:shop' %}" data-close-panel>tienda <span>00</span></a>
       <a href="{% url 'carts:detail' %}" data-close-panel>carrito <span>({{ cart_count }})</span></a>
+      {% if compare_count %}<a href="{% url 'catalog:compare' %}" data-close-panel>comparar <span>({{ compare_count }})</span></a>{% endif %}
       {% if user.is_authenticated %}
         {% if user.is_admin_role %}
           <a href="{% url 'catalog:panel_home' %}" data-close-panel>panel admin <span>·</span></a>
         {% else %}
           <a href="{% url 'accounts:profile' %}" data-close-panel>mi cuenta <span>·</span></a>
           <a href="{% url 'orders:list' %}" data-close-panel>mis pedidos <span>·</span></a>
+          <a href="{% url 'wishlist:list' %}" data-close-panel>favoritos <span>·</span></a>
         {% endif %}
         <form action="{% url 'accounts:logout' %}" method="post">{% csrf_token %}<button type="submit" data-close-panel>cerrar sesión <span>·</span></button></form>
       {% else %}

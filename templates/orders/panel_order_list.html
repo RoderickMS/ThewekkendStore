@@ -35,7 +35,7 @@
           <td>{{ order.created_at|date:"d/m/Y H:i" }}</td>
           <td>{% include "orders/_status.html" %}</td>
           <td class="num">{{ order.item_count }}</td>
-          <td class="num">${{ order.total|floatformat:2|intcomma }}</td>
+          <td class="num">${{ order.total|floatformat:"2g" }}</td>
           <td><a href="{% url 'orders_panel:detail' order.number %}" aria-label="Gestionar estado del pedido {{ order.number }}">cambiar estado</a></td>
         </tr>
         {% endfor %}

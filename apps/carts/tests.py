@@ -8,7 +8,7 @@ from apps.carts.models import Cart, CartItem
 from apps.carts.services import merge_guest_cart_into_user
 from apps.inventory.models import StockReservation
 from apps.orders.models import Order
-from apps.testing import fill_cart, make_address, make_user, make_variant
+from apps.testing import FakePayPal, FakePayPalMixin, fill_cart, make_address, make_user, make_variant
 
 
 class CartCountTests(TestCase):
@@ -24,8 +24,9 @@ class CartCountTests(TestCase):
         self.assertContains(self.client.get(home_url), "carrito (2)")
 
 
-class CheckoutReservationTests(TestCase):
+class CheckoutReservationTests(FakePayPalMixin, TestCase):
     def setUp(self):
+        super().setUp()
         self.variant = make_variant(stock=3, price="10.00")
         self.user = make_user("ana")
         self.address = make_address(self.user)
@@ -96,7 +97,9 @@ class CheckoutReservationTests(TestCase):
             },
         )
         order = Order.objects.get()
-        self.assertRedirects(response, reverse("payments:paypal", args=[order.payment.reference]))
+        self.assertRedirects(
+            response, FakePayPal().approval_url(order.payment.reference), fetch_redirect_response=False
+        )
         self.assertEqual(order.shipping_name, "Luis Gómez")
         self.assertEqual(self.user.addresses.count(), 2)
 

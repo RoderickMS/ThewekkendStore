@@ -1,0 +1,43 @@
+{% extends "base/base.html" %}
+{% load humanize %}
+
+{% block title %}favoritos — the weekend store{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <p class="breadcrumbs"><a href="{% url 'accounts:profile' %}">mi cuenta</a> / favoritos</p>
+  <h1>favoritos</h1>
+  <p class="search-note">{{ items|length }} producto{{ items|length|pluralize }} guardado{{ items|length|pluralize }}</p>
+</div>
+
+<section class="products-section" style="padding-top:0;">
+  {% if items %}
+  <div class="product-grid">
+    {% for item in items %}
+    <div class="wishlist-item">
+      {% if item.product.is_active %}
+        {% include "catalog/_product_card.html" with product=item.product %}
+      {% else %}
+      <article class="product-card is-unavailable">
+        <div class="product-meta">
+          <div class="name-row"><h3>{{ item.product.name|lower }}</h3></div>
+          <p>Este producto ya no está disponible.</p>
+        </div>
+      </article>
+      {% endif %}
+      <form method="post" action="{% url 'wishlist:toggle' item.product.pk %}" class="wishlist-remove">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'wishlist:list' %}" />
+        <button type="submit" class="link-action" aria-label="Quitar {{ item.product.name }} de favoritos">quitar ♥</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p>Aún no guardaste productos. Toca «♡ guardar en favoritos» en cualquier producto.</p>
+    <a href="{% url 'catalog:shop' %}" class="btn-secondary">explorar la tienda</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
