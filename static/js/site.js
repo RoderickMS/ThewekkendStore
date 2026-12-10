@@ -234,11 +234,22 @@
 
   // Filtro por categoría (Etapa 2): con JS se aplica al marcar una casilla;
   // sin JS el formulario funciona igual con el botón "aplicar".
+  // S01 (Etapa 4): el orden también se aplica al cambiar; el rango de precio
+  // se aplica con "aplicar" o Enter (para no recargar en cada tecla).
   document.querySelectorAll("[data-filter-form]").forEach((form) => {
     const apply = form.querySelector("[data-filter-apply]");
     if (apply) apply.hidden = true;
     form.addEventListener("change", (event) => {
-      if (event.target && event.target.matches("input[type='checkbox']")) form.submit();
+      const target = event.target;
+      if (target && (target.matches("input[type='checkbox']") || target.matches("[data-filter-autosubmit]"))) {
+        form.submit();
+      }
+    });
+    // Página nueva al cambiar filtros: no se arrastra ?page=.
+    form.addEventListener("submit", () => {
+      form.querySelectorAll("input[type='number']").forEach((input) => {
+        if (!input.value) input.disabled = true; // URL más limpia
+      });
     });
   });
 

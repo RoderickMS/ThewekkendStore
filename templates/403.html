@@ -6,7 +6,7 @@
 {% block content %}
 <div class="account-page" style="text-align:center;">
   <h1>403 — acceso restringido</h1>
-  <p>No tienes permisos de administrador para ver esta página. Si crees que esto es un error, contacta al equipo de The Weekend Store.</p>
+  <p>{% if exception %}{{ exception }}{% else %}No tienes permisos para ver esta página.{% endif %} Si crees que esto es un error, contacta al equipo de The Weekend Store.</p>
   <a href="{% url 'catalog:home' %}" class="btn-secondary">volver al inicio</a>
 </div>
 {% endblock %}

@@ -46,3 +46,72 @@ def fill_cart(user, *pairs):
     for variant, qty in pairs:
         CartItem.objects.update_or_create(cart=cart, variant=variant, defaults={"quantity": qty})
     return cart
+
+
+# --- PayPal Sandbox falso para pruebas (T08) ----------------------------------
+#
+# Las pruebas nunca contactan a PayPal: se sustituye la pasarela por un doble
+# con la misma interfaz (`create_order`, `approval_url`, `capture`). El flujo
+# de negocio (`apps.payments.services`) es el real.
+
+import uuid  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from apps.payments.gateways import GatewayResult  # noqa: E402
+
+
+class FakePayPal:
+    name = "paypal_sandbox"
+    # Resultado de la próxima captura: COMPLETED | DECLINED | CANCELLED.
+    next_status = "COMPLETED"
+
+    def create_order(self, order):
+        return f"FAKE-{uuid.uuid4().hex[:12].upper()}"
+
+    def approval_url(self, reference):
+        return f"https://www.sandbox.paypal.com/checkoutnow?token={reference}"
+
+    def capture(self, reference, amount, action):
+        if FakePayPal.next_status == "COMPLETED":
+            return GatewayResult("COMPLETED", "Pago confirmado (prueba).", f"CAP-{reference}")
+        return GatewayResult(FakePayPal.next_status, "Operación no completada (prueba).")
+
+
+class FakePayPalMixin:
+    """Mezcla para `TestCase`: activa `FakePayPal` en servicios y vistas.
+
+    Las subclases que definen `setUp` deben llamar primero a `super().setUp()`.
+    """
+
+    def setUp(self):
+        FakePayPal.next_status = "COMPLETED"
+        patches = [
+            mock.patch("apps.payments.services.get_gateway", lambda provider=None: FakePayPal()),
+            mock.patch("apps.payments.views.PayPalSandbox", FakePayPal),
+            mock.patch("apps.carts.views.PayPalSandbox", FakePayPal),
+        ]
+        for patcher in patches:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        super().setUp()
+
+
+def make_paid_order(user, *pairs, address=None, coupon_code=None):
+    """Pedido pagado por el flujo real (requiere `FakePayPalMixin` activo)."""
+    from apps.orders.services import create_order_from_cart
+    from apps.payments.services import initiate_payment, process_payment
+
+    cart = fill_cart(user, *pairs)
+    order = create_order_from_cart(user, cart, address or make_address(user), coupon_code=coupon_code)
+    process_payment(initiate_payment(order).reference, user, "approve")
+    order.refresh_from_db()
+    return order
+
+
+def deliver(order, admin):
+    from apps.orders.services import change_status
+
+    for status in ("en_preparacion", "enviado", "entregado"):
+        change_status(order, status, user=admin)
+    order.refresh_from_db()
+    return order

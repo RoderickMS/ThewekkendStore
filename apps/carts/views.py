@@ -5,6 +5,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.forms import AddressForm
 from apps.catalog.models import ProductVariant
+from apps.coupons.services import CouponError, normalize_code, validate_coupon
 from apps.inventory.services import (
     InsufficientStockError,
     get_available_stock,
@@ -20,11 +21,50 @@ from .models import CartItem
 from .services import get_or_create_cart, validate_and_sync_cart
 
 
+MAX_QUANTITY_PER_LINE = 99
+COUPON_SESSION_KEY = "coupon_code"
+
+
 def _parse_quantity(raw, default=1):
     try:
         return int(raw)
     except (TypeError, ValueError):
         return default
+
+
+def _clean_quantity(request, raw):
+    """M22: cantidad entera entre 1 y MAX_QUANTITY_PER_LINE. Devuelve None (y
+    deja un mensaje claro) si el valor enviado no es válido."""
+    try:
+        quantity = int(str(raw).strip())
+    except (TypeError, ValueError):
+        messages.error(request, "La cantidad debe ser un número entero.")
+        return None
+    if quantity > MAX_QUANTITY_PER_LINE:
+        messages.error(request, f"Puedes pedir como máximo {MAX_QUANTITY_PER_LINE} unidades por producto.")
+        return None
+    return quantity
+
+
+def coupon_summary(request, subtotal, notify=True):
+    """C01: aplica el cupón guardado en sesión al subtotal (calculado en
+    servidor). Si dejó de ser válido se quita y se avisa."""
+    code = request.session.get(COUPON_SESSION_KEY)
+    if not code:
+        return {"coupon": None, "discount": 0, "subtotal": subtotal, "total": subtotal}
+    try:
+        result = validate_coupon(code, request.user, subtotal)
+    except CouponError as exc:
+        request.session.pop(COUPON_SESSION_KEY, None)
+        if notify:
+            messages.warning(request, f"{exc} Se quitó el cupón.")
+        return {"coupon": None, "discount": 0, "subtotal": subtotal, "total": subtotal}
+    return {
+        "coupon": result.coupon,
+        "discount": result.discount,
+        "subtotal": subtotal,
+        "total": subtotal - result.discount,
+    }
 
 
 def _stock_user(request):
@@ -54,7 +94,39 @@ def cart_detail(request):
             item.available = get_available_stock(item.variant, exclude_user=_stock_user(request))
         # El total siempre se calcula en servidor con el precio vigente (T06).
         total = sum((item.subtotal for item in items), start=0)
-    return render(request, "carts/cart_detail.html", {"cart": cart, "items": items, "total": total})
+    summary = coupon_summary(request, total) if items else {"coupon": None, "discount": 0, "subtotal": total, "total": total}
+    return render(
+        request,
+        "carts/cart_detail.html",
+        {"cart": cart, "items": items, "coupon_code_input": request.session.get(COUPON_SESSION_KEY, ""), **summary},
+    )
+
+
+@require_POST
+def coupon_apply(request):
+    """C01: valida el código contra el carrito actual y lo guarda en sesión.
+    El descuento definitivo se recalcula al crear el pedido."""
+    code = normalize_code(request.POST.get("code"))
+    cart = get_or_create_cart(request)
+    if cart is None or not cart.items.exists():
+        messages.error(request, "Agrega productos al carrito antes de usar un cupón.")
+        return redirect("carts:detail")
+    subtotal = sum((item.subtotal for item in cart.items.select_related("variant__product")), start=0)
+    try:
+        result = validate_coupon(code, request.user, subtotal)
+    except CouponError as exc:
+        messages.error(request, str(exc))
+        return redirect("carts:detail")
+    request.session[COUPON_SESSION_KEY] = result.coupon.code
+    messages.success(request, f"Cupón {result.coupon.code} aplicado: -${result.discount:.2f}.")
+    return redirect("carts:detail")
+
+
+@require_POST
+def coupon_remove(request):
+    request.session.pop(COUPON_SESSION_KEY, None)
+    messages.success(request, "Quitaste el cupón.")
+    return redirect("carts:detail")
 
 
 @require_POST
@@ -64,7 +136,9 @@ def cart_add(request):
         pk=_parse_quantity(request.POST.get("variant_id"), 0),
     )
     product_url = variant.product.get_absolute_url()
-    quantity = _parse_quantity(request.POST.get("quantity"))
+    quantity = _clean_quantity(request, request.POST.get("quantity", 1))
+    if quantity is None:
+        return redirect(product_url)
     if quantity < 1:
         messages.error(request, "La cantidad debe ser al menos 1.")
         return redirect(product_url)
@@ -107,7 +181,9 @@ def cart_update(request, item_id):
     item = _get_cart_item(request, item_id)
     if item is None:
         return redirect("carts:detail")
-    quantity = _parse_quantity(request.POST.get("quantity"), item.quantity)
+    quantity = _clean_quantity(request, request.POST.get("quantity", item.quantity))
+    if quantity is None:
+        return redirect("carts:detail")
     if quantity <= 0:
         item.delete()
         _cart_changed(request)
@@ -179,13 +255,17 @@ def checkout(request):
         address, address_form = _resolve_address(request, addresses)
         if address is not None:
             try:
-                order = create_order_from_cart(request.user, cart, address)
+                order = create_order_from_cart(
+                    request.user, cart, address, coupon_code=request.session.get(COUPON_SESSION_KEY)
+                )
             except InsufficientStockError as exc:
                 messages.error(request, " ".join(exc.messages))
                 return redirect("carts:detail")
             except OrderError as exc:
                 messages.error(request, str(exc))
                 return redirect("carts:detail")
+            # El cupón ya quedó registrado en el pedido (C01).
+            request.session.pop(COUPON_SESSION_KEY, None)
             # La autorización debe ocurrir en PayPal Sandbox, nunca en una pantalla local.
             # Si falla la API, se conserva el pedido y se permite reintentar desde su detalle.
             try:
@@ -206,6 +286,7 @@ def checkout(request):
         cart.items.select_related("variant__product").prefetch_related("variant__product__images")
     )
     preselected = next((a for a in addresses if a.is_default), None) or addresses.first()
+    subtotal = sum((item.subtotal for item in items), start=0)
     return render(
         request,
         "carts/checkout.html",
@@ -213,7 +294,7 @@ def checkout(request):
             "selected_address_id": preselected.pk if preselected else None,
             "cart": cart,
             "items": items,
-            "total": sum((item.subtotal for item in items), start=0),
+            **coupon_summary(request, subtotal),
             "addresses": addresses,
             "address_form": address_form,
             "reservations": reservations,

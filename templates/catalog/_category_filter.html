@@ -1,17 +1,56 @@
 {% comment %}
-Filtro por categoría. Contexto: category_filter, clear_url, y opcionalmente
-query (búsqueda). Con JS se aplica al marcar; sin JS funciona con el botón.
+Filtros del listado (Etapa 2 + S01 de la Etapa 4). Contexto: category_filter,
+listing_filters, sort_options, filters_active, clear_url y opcionalmente query
+(búsqueda). Las casillas y el orden se aplican al cambiar (con JS); el precio se
+aplica con el botón. Sin JS todo funciona con el botón "aplicar".
 {% endcomment %}
-{% if category_filter.nodes %}
-<form class="category-filter" method="get" data-filter-form aria-label="Filtrar por categoría">
+<form class="category-filter" method="get" data-filter-form aria-label="Filtrar productos" novalidate>
   {% if query %}<input type="hidden" name="q" value="{{ query }}" />{% endif %}
   <div class="filter-head">
-    <p class="eyebrow">filtrar por categoría</p>
-    {% if category_filter.active %}<a href="{{ clear_url }}" class="filter-clear">limpiar filtros</a>{% endif %}
+    <p class="eyebrow">filtrar{% if category_filter.nodes %} por categoría{% endif %}</p>
+    {% if filters_active %}<a href="{{ clear_url }}" class="filter-clear">limpiar filtros</a>{% endif %}
   </div>
+
+  {% if listing_filters.errors %}
+  <ul class="filter-errors" role="alert">
+    {% for error in listing_filters.errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if category_filter.nodes %}
   <ul class="filter-list">
     {% for node in category_filter.nodes %}{% include "catalog/_filter_node.html" %}{% endfor %}
   </ul>
-  <button type="submit" class="btn-secondary filter-apply" data-filter-apply>aplicar</button>
+  {% endif %}
+
+  <div class="filter-row">
+    <fieldset class="filter-price">
+      <legend class="eyebrow">precio (usd)</legend>
+      <label><span class="sr-only">Precio mínimo</span>
+        <input type="number" name="precio_min" min="0" step="0.01" inputmode="decimal" placeholder="mín."
+               value="{{ request.GET.precio_min }}" aria-label="Precio mínimo" />
+      </label>
+      <span aria-hidden="true">—</span>
+      <label><span class="sr-only">Precio máximo</span>
+        <input type="number" name="precio_max" min="0" step="0.01" inputmode="decimal" placeholder="máx."
+               value="{{ request.GET.precio_max }}" aria-label="Precio máximo" />
+      </label>
+    </fieldset>
+
+    <label class="filter-chip">
+      <input type="checkbox" name="disponible" value="1"{% if listing_filters.in_stock %} checked{% endif %} />
+      <span>solo disponibles</span>
+    </label>
+
+    <label class="filter-sort">
+      <span class="eyebrow">ordenar</span>
+      <select name="orden" data-filter-autosubmit>
+        {% for value, label in sort_options %}
+        <option value="{{ value }}"{% if listing_filters.sort == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <button type="submit" class="btn-secondary filter-submit">aplicar</button>
+  </div>
 </form>
-{% endif %}

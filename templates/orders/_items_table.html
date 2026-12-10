@@ -7,13 +7,17 @@
     {% for item in order.items.all %}
     <tr>
       <td>{{ item.product_name|lower }}{% if item.variant_label %}<br /><small>{{ item.variant_label }}</small>{% endif %}</td>
-      <td class="num">${{ item.unit_price|floatformat:2|intcomma }}</td>
+      <td class="num">${{ item.unit_price|floatformat:"2g" }}</td>
       <td class="num">{{ item.quantity }}</td>
-      <td class="num">${{ item.subtotal|floatformat:2|intcomma }}</td>
+      <td class="num">${{ item.subtotal|floatformat:"2g" }}</td>
     </tr>
     {% endfor %}
   </tbody>
   <tfoot>
-    <tr><td colspan="3">total</td><td class="num"><b>${{ order.total|floatformat:2|intcomma }}</b></td></tr>
+    {% if order.discount %}
+    <tr><td colspan="3">subtotal</td><td class="num">${{ order.subtotal|floatformat:"2g" }}</td></tr>
+    <tr><td colspan="3">descuento ({{ order.coupon_code }})</td><td class="num">−${{ order.discount|floatformat:"2g" }}</td></tr>
+    {% endif %}
+    <tr><td colspan="3">total</td><td class="num"><b>${{ order.total|floatformat:"2g" }}</b></td></tr>
   </tfoot>
 </table>

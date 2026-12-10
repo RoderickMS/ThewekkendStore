@@ -22,8 +22,8 @@
     {% include "catalog/_pagination.html" %}
   {% else %}
     <div class="empty-state">
-      <p>No hay productos en las categorías elegidas.</p>
-      {% if category_filter.active %}<a href="{{ clear_url }}" class="btn-secondary">limpiar filtros</a>{% endif %}
+      <p>No hay productos con los filtros elegidos.</p>
+      {% if filters_active %}<a href="{{ clear_url }}" class="btn-secondary">limpiar filtros</a>{% endif %}
     </div>
   {% endif %}
 </section>

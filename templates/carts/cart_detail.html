@@ -11,8 +11,8 @@
   <div class="account-section">
     {% for item in items %}
     {% with variant=item.variant product=item.variant.product %}
-    <div class="address-card">
-      <div style="display:flex;gap:16px;align-items:center;">
+    <div class="address-card cart-line">
+      <div class="cart-line-info">
         {% if variant.image %}
         <img src="{{ variant.image.url }}" alt="{{ product.name }}" style="width:72px;height:90px;object-fit:cover;" />
         {% elif product.primary_image %}
@@ -21,7 +21,7 @@
         <div>
           <b><a href="{{ product.get_absolute_url }}">{{ product.name|lower }}</a></b><br />
           {{ variant.label }}<br />
-          ${{ variant.price|floatformat:2|intcomma }} c/u
+          ${{ variant.price|floatformat:"2g" }} c/u
           {% if not variant.is_active or not product.is_active %}
             <br /><span class="badge">no disponible</span>
           {% else %}
@@ -32,14 +32,14 @@
       <div class="address-actions">
         <form method="post" action="{% url 'carts:update' item.pk %}" style="display:inline-flex;gap:8px;align-items:center;">
           {% csrf_token %}
-          <input type="number" name="quantity" value="{{ item.quantity }}" min="0" style="width:64px;" aria-label="Cantidad" />
+          <input type="number" name="quantity" value="{{ item.quantity }}" min="0" max="{{ item.available|default:99 }}" step="1" inputmode="numeric" style="width:64px;" aria-label="Cantidad de {{ product.name }}" required />
           <button type="submit" class="btn-secondary">actualizar</button>
         </form>
         <form method="post" action="{% url 'carts:remove' item.pk %}" style="display:inline;">
           {% csrf_token %}
           <button type="submit" class="btn-secondary">eliminar</button>
         </form>
-        <p style="margin:8px 0 0;"><b>${{ item.subtotal|floatformat:2|intcomma }}</b></p>
+        <p style="margin:8px 0 0;"><b>${{ item.subtotal|floatformat:"2g" }}</b></p>
       </div>
     </div>
     {% endwith %}
@@ -47,8 +47,33 @@
   </div>
 
   <div class="account-section">
+    <h2>cupón de descuento</h2>
+    {% if coupon %}
+    <div class="coupon-applied">
+      <span><b>{{ coupon.code }}</b> — {{ coupon.label }}{% if coupon.description %} · {{ coupon.description }}{% endif %}</span>
+      <form method="post" action="{% url 'carts:coupon_remove' %}">
+        {% csrf_token %}
+        <button type="submit" class="link-action">quitar</button>
+      </form>
+    </div>
+    {% else %}
+    <form method="post" action="{% url 'carts:coupon_apply' %}" class="coupon-form" novalidate>
+      {% csrf_token %}
+      <label for="coupon-code" class="sr-only">Código de cupón</label>
+      <input id="coupon-code" type="text" name="code" maxlength="30" placeholder="código de cupón"
+             autocomplete="off" autocapitalize="characters" required />
+      <button type="submit" class="btn-secondary">aplicar</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="account-section">
     <h2>resumen</h2>
-    <p><b>total: ${{ total|floatformat:2|intcomma }}</b></p>
+    <dl class="totals">
+      <dt>subtotal</dt><dd>${{ subtotal|floatformat:"2g" }}</dd>
+      {% if discount %}<dt>descuento ({{ coupon.code }})</dt><dd>−${{ discount|floatformat:"2g" }}</dd>{% endif %}
+      <dt class="grand">total</dt><dd class="grand">${{ total|floatformat:"2g" }}</dd>
+    </dl>
     <a href="{% url 'carts:checkout' %}" class="btn-primary" style="width:auto;display:inline-block;">proceder al checkout</a>
   </div>
   {% else %}

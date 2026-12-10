@@ -1,0 +1,25 @@
+<div style="font-family:Helvetica,Arial,sans-serif;color:#2f211d;max-width:520px;margin:0 auto;padding:24px;background:#f7f5f3;">
+  <p style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin:0 0 6px;">the weekend store</p>
+  <h1 style="font-size:22px;font-weight:400;margin:0 0 18px;">pedido {{ order.number }} — {{ status_label|lower }}</h1>
+  <p style="font-size:14px;line-height:1.6;">Hola {{ order.user.first_name|default:order.user.username }},</p>
+  <p style="font-size:14px;line-height:1.6;">
+    {% if status == "pendiente_pago" %}Recibimos tu pedido. Tienes el stock reservado mientras completas el pago con PayPal.
+    {% elif status == "pagado" %}¡Gracias! Confirmamos tu pago{% if payment %} (referencia {{ payment.reference }}){% endif %}.
+    {% elif status == "en_preparacion" %}Tu pedido está siendo preparado.
+    {% elif status == "enviado" %}Tu pedido ya va en camino.
+    {% elif status == "entregado" %}Tu pedido fue entregado. ¡Ya puedes dejar una reseña de tus productos!
+    {% elif status == "cancelado" %}Tu pedido fue cancelado.{% if payment and payment.status == "reembolsado" %} El pago se registró como reembolsado.{% endif %}
+    {% endif %}
+  </p>
+  {% if note %}<p style="font-size:13px;padding:10px 12px;border:1px solid #d8cfc9;">{{ note }}</p>{% endif %}
+  <table style="width:100%;border-collapse:collapse;font-size:13px;margin:18px 0;">
+    {% for item in order.items.all %}
+    <tr><td style="padding:6px 0;border-bottom:1px solid #e2dad5;">{{ item.quantity }} × {{ item.product_name }}{% if item.variant_label %} <small>({{ item.variant_label }})</small>{% endif %}</td>
+        <td style="padding:6px 0;border-bottom:1px solid #e2dad5;text-align:right;">${{ item.subtotal|floatformat:2 }}</td></tr>
+    {% endfor %}
+    {% if order.discount %}<tr><td style="padding:6px 0;">descuento ({{ order.coupon_code }})</td><td style="padding:6px 0;text-align:right;">-${{ order.discount|floatformat:2 }}</td></tr>{% endif %}
+    <tr><td style="padding:10px 0;"><b>total</b></td><td style="padding:10px 0;text-align:right;"><b>${{ order.total|floatformat:2 }}</b></td></tr>
+  </table>
+  <p><a href="{{ order_url }}" style="display:inline-block;padding:10px 20px;border-radius:100px;background:#2f211d;color:#fff;text-decoration:none;font-size:12px;text-transform:uppercase;letter-spacing:.06em;">ver pedido</a>
+  {% if status == "pagado" %}&nbsp;<a href="{{ receipt_url }}" style="font-size:12px;color:#2f211d;">descargar comprobante</a>{% endif %}</p>
+</div>

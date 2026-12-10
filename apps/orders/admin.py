@@ -14,7 +14,7 @@ class OrderItemInline(admin.TabularInline):
 class OrderAdmin(admin.ModelAdmin):
     # Etapa 1: solo consulta. El cambio de estado validado (M15/M19) y el
     # detalle administrativo completo se agregan en la Etapa 3.
-    list_display = ("number", "user", "status", "total", "created_at")
+    list_display = ("number", "user", "status", "coupon_code", "total", "created_at")
     list_filter = ("status",)
     search_fields = ("number", "user__username")
     readonly_fields = [f.name for f in Order._meta.fields]

@@ -1,0 +1,12 @@
+{% extends "base/base.html" %}
+
+{% block title %}Solicitud no válida — the weekend store{% endblock %}
+
+{% block content %}
+<div class="account-page error-page">
+  <p class="eyebrow">error 400</p>
+  <h1>no pudimos procesar la solicitud</h1>
+  <p>Los datos enviados no son válidos. Vuelve atrás, revisa el formulario e inténtalo de nuevo.</p>
+  <div class="error-actions"><a href="{% url 'catalog:home' %}" class="btn-secondary">volver al inicio</a></div>
+</div>
+{% endblock %}

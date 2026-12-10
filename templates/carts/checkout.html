@@ -27,10 +27,15 @@
     {% for item in items %}
     <p>
       {{ item.quantity }} × {{ item.variant.product.name|lower }} ({{ item.variant.label }})
-      — ${{ item.subtotal|floatformat:2|intcomma }}
+      — ${{ item.subtotal|floatformat:"2g" }}
     </p>
     {% endfor %}
-    <p><b>total: ${{ total|floatformat:2|intcomma }}</b></p>
+    <dl class="totals">
+      <dt>subtotal</dt><dd>${{ subtotal|floatformat:"2g" }}</dd>
+      {% if discount %}<dt>descuento ({{ coupon.code }})</dt><dd>−${{ discount|floatformat:"2g" }}</dd>{% endif %}
+      <dt class="grand">total a pagar</dt><dd class="grand">${{ total|floatformat:"2g" }}</dd>
+    </dl>
+    {% if not coupon %}<p class="search-note">¿Tienes un cupón? Aplícalo en el <a href="{% url 'carts:detail' %}" style="text-decoration:underline;">carrito</a>.</p>{% endif %}
   </div>
 
   <form method="post" novalidate>

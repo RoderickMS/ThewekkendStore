@@ -67,10 +67,13 @@
         <p class="side-text">
           {{ payment.provider_label }} · <b>{{ payment.get_status_display|lower }}</b><br />
           {{ payment.reference }}<br />
-          monto ${{ payment.amount|floatformat:2|intcomma }}<br />
+          monto ${{ payment.amount|floatformat:"2g" }}<br />
           {% if payment.paid_at %}pagado el {{ payment.paid_at|date:"d/m/Y H:i" }}<br />{% endif %}
           {% if payment.detail %}<small>{{ payment.detail }}</small>{% endif %}
         </p>
+        {% if order.has_receipt %}
+        <p class="side-text" style="margin-top:10px;"><a href="{% url 'orders_panel:receipt' order.number %}" class="btn-secondary" target="_blank" rel="noopener">comprobante pdf</a></p>
+        {% endif %}
         {% else %}
         <p class="side-text">Sin intento de pago todavía.</p>
         {% endif %}

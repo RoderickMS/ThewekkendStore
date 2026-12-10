@@ -6,7 +6,7 @@ catálogo, inventario, roles y control de stock en servidor.
 
 Este proyecto sigue el plan pactado en la "Respuesta del equipo a la
 solicitud de cambio de requerimientos" (MoSCoW, matriz de impacto y orden
-de implementación por etapas). **Este repositorio implementa las Etapas 1, 2 y 3.**
+de implementación por etapas). **Este repositorio implementa las Etapas 1, 2, 3 y 4.**
 
 ## Estado del alcance
 
@@ -45,6 +45,29 @@ Flujo: carrito → checkout (reserva + dirección) → pedido pendiente → pasa
 PayPal → pedido pagado. La ventana de pago es `PAYMENT_WINDOW_MINUTES` (15 por
 defecto). Para expirar pedidos sin visitas, programa
 `python manage.py expire_pending_orders` cada pocos minutos.
+
+### Implementado (Etapa 4 — Administración, pruebas y extras)
+
+| # | Requisito | Dónde |
+|---|-----------|-------|
+| M20 | Dashboard básico en `/panel/`: ventas por periodo (7/30/90 días, 12 meses), pedidos por estado, más vendidos y bajo stock | `apps/orders/dashboard.py`, `templates/catalog/panel_home.html` |
+| M22 | Responsive de las vistas nuevas (y arreglo de la cabecera móvil), validaciones en servidor con mensajes claros (direcciones, perfil, registro, cantidades del carrito, filtros) | `apps/accounts/forms.py`, `apps/carts/views.py`, `static/css/style.css` |
+| T08 | Pruebas automatizadas de todo lo anterior + las de la Etapa 3 adaptadas a PayPal Sandbox con una pasarela falsa (sin red) | `apps/testing.py` (`FakePayPalMixin`), `*/tests.py`, `*/test_etapa4.py` |
+| T09 | Páginas 400/403/404/500 propias, 403 de CSRF, registro de errores (`LOGGING`); fallos de correo o PDF no rompen pedidos ni pagos | `templates/4xx/500.html`, `config/settings.py` |
+| S01 | Filtros por precio, disponibilidad, categoría y orden (tienda, categoría y búsqueda) | `apps/catalog/filters.py` |
+| S02 | Comprobante PDF del pedido pagado (cliente y panel) | `apps/orders/receipts.py`, `/pedidos/<n>/comprobante/` |
+| S04 | Correos de pedido creado, pago confirmado, preparación/envío/entrega y cancelación (consola en desarrollo, SMTP configurable, se apaga con `ORDER_EMAIL_NOTIFICATIONS=False`) | `apps/orders/notifications.py`, `templates/emails/` |
+| S06 | Favoritos (`/favoritos/`), solo clientes, sin tocar inventario | `apps/wishlist` |
+| C03 | Reseñas solo de productos en pedidos **entregados** del cliente; el admin puede ocultarlas | `apps/reviews` |
+| C02 | Productos relacionados: relación manual en el admin y, si no hay, misma categoría | `apps/catalog/recommendations.py` |
+| C01 | Cupones (porcentaje o monto fijo, vigencia, compra mínima, usos totales y por cliente). Se validan con bloqueo de fila al crear el pedido; el descuento nunca puede cubrir el total | `apps/coupons`, carrito |
+| C04 | Comparación de hasta 4 productos de la misma categoría (`/comparar/`) | `apps/catalog/compare.py` |
+
+Después de actualizar, ejecuta `python manage.py migrate` (hay migraciones nuevas en
+`catalog`, `orders`, `coupons`, `reviews` y `wishlist`). Los cupones se crean en
+`/admin/coupons/coupon/`.
+
+Pruebas: `python manage.py test` (las 3 de concurrencia real se omiten si no usas PostgreSQL).
 
 ### Correcciones a la Etapa 2
 

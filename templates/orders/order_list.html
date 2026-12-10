@@ -23,7 +23,7 @@
       <br /><small>pago pendiente · vence en <span data-countdown="{{ order.expires_at|date:'c' }}" data-expired-text="vencido"></span></small>
       {% endif %}
     </div>
-    <div class="order-total">${{ order.total|floatformat:2|intcomma }}</div>
+    <div class="order-total">${{ order.total|floatformat:"2g" }}</div>
   </a>
   {% empty %}
   <div class="empty-state">

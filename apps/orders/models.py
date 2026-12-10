@@ -55,6 +55,18 @@ class Order(models.Model):
         max_length=20, choices=Status.choices, default=Status.PENDING_PAYMENT, verbose_name="estado"
     )
     subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # C01 (Etapa 4): cupón aplicado. `coupon_code` y `discount` son copia
+    # fija; total = subtotal - discount, calculado siempre en servidor.
+    coupon = models.ForeignKey(
+        "coupons.Coupon",
+        related_name="orders",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name="cupón",
+    )
+    coupon_code = models.CharField(max_length=30, blank=True, verbose_name="código de cupón")
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0, verbose_name="descuento")
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     expires_at = models.DateTimeField(
         null=True,
@@ -91,6 +103,15 @@ class Order(models.Model):
     @property
     def status_css(self) -> str:
         return f"status-{self.status}"
+
+    # Estados en los que el pedido ya fue pagado (ventas, comprobante, etc.).
+    SOLD_STATUSES = (Status.PAID, Status.PREPARING, Status.SHIPPED, Status.DELIVERED)
+
+    @property
+    def has_receipt(self) -> bool:
+        """S02: el comprobante solo existe para pedidos con pago confirmado."""
+        payment = getattr(self, "payment", None)
+        return payment is not None and payment.status in ("exitoso", "reembolsado") and payment.paid_at is not None
 
 
 class OrderItem(models.Model):

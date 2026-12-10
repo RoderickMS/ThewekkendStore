@@ -1,0 +1,12 @@
+{% extends "base/base.html" %}
+
+{% block title %}Sesión expirada — the weekend store{% endblock %}
+
+{% block content %}
+<div class="account-page error-page">
+  <p class="eyebrow">error 403</p>
+  <h1>el formulario expiró</h1>
+  <p>Por seguridad, el formulario dejó de ser válido (por ejemplo, si estuvo abierto mucho tiempo o si cerraste sesión en otra pestaña). Recarga la página e inténtalo de nuevo; no se guardó ningún cambio.</p>
+  <div class="error-actions"><a href="{% url 'catalog:home' %}" class="btn-secondary">volver al inicio</a></div>
+</div>
+{% endblock %}

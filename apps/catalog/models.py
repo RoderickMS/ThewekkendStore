@@ -81,6 +81,16 @@ class Product(models.Model):
     low_stock_threshold = models.PositiveIntegerField(
         default=5, verbose_name="umbral de bajo stock"
     )
+    # C02 (Etapa 4): relación manual opcional. Si no se define, la ficha
+    # completa las recomendaciones con productos de la misma categoría.
+    related_products = models.ManyToManyField(
+        "self",
+        blank=True,
+        symmetrical=False,
+        related_name="related_to",
+        verbose_name="productos relacionados",
+        help_text="Opcional. Si se deja vacío se recomiendan productos de la misma categoría.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

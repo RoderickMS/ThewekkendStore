@@ -34,8 +34,8 @@
     {% include "catalog/_pagination.html" %}
     {% else %}
     <div class="empty-state">
-        <p>No encontramos productos para “{{ query }}”{% if category_filter.active %} en las categorías elegidas{% endif %}. Prueba con otra palabra o explora las categorías del menú.</p>
-        {% if category_filter.active %}<a href="{{ clear_url }}" class="btn-secondary">limpiar filtros</a>{% endif %}
+        <p>No encontramos productos para “{{ query }}”{% if filters_active %} con los filtros elegidos{% endif %}. Prueba con otra palabra o explora las categorías del menú.</p>
+        {% if filters_active %}<a href="{{ clear_url }}" class="btn-secondary">limpiar filtros</a>{% endif %}
     </div>
     {% endif %}
     {% else %}

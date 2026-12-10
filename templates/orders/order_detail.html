@@ -31,10 +31,28 @@
   <p class="search-note">Este pedido fue cancelado. Si aún quieres los productos, vuelve a armar tu carrito.</p>
   {% endif %}
 
+  {% if order.has_receipt %}
+  <p class="order-actions">
+    <a href="{% url 'orders:receipt' order.number %}" class="btn-secondary" target="_blank" rel="noopener">ver comprobante pdf</a>
+    <a href="{% url 'orders:receipt' order.number %}?descargar=1" class="link-action">descargar</a>
+  </p>
+  {% endif %}
+
   <div class="account-section">
     <h2>artículos</h2>
     {% include "orders/_items_table.html" %}
   </div>
+
+  {% if order.status == 'entregado' and reviewable %}
+  <div class="account-section">
+    <h2>reseña tus productos</h2>
+    <ul class="review-links">
+      {% for product in reviewable %}
+      <li><a href="{{ product.get_absolute_url }}#resenas">{{ product.name|lower }}</a>{% if product.pk in reviewed_ids %} <small>· ya reseñado (puedes editarlo)</small>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
 
   <div class="account-section">
     <h2>entrega</h2>

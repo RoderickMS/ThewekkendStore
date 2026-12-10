@@ -16,6 +16,12 @@
   <div class="pdp-info">
     <p class="eyebrow">{{ product.category.name|lower }}</p>
     <h1>{{ product.name|lower }}</h1>
+    {% if rating.count %}
+    <a href="#resenas" class="rating-line" aria-label="Calificación {{ rating.average }} de 5, {{ rating.count }} reseñas">
+      <span class="stars" aria-hidden="true">{% for i in "12345" %}{% if forloop.counter <= rating.stars %}★{% else %}☆{% endif %}{% endfor %}</span>
+      {{ rating.average }} · {{ rating.count }} reseña{{ rating.count|pluralize }}
+    </a>
+    {% endif %}
 
     <p class="pdp-price" data-variant-price>
       {% if default_variant %}
@@ -96,6 +102,83 @@
     {% else %}
     <p class="pdp-cta-note">Este producto no tiene variantes disponibles por ahora.</p>
     {% endif %}
+
+    <div class="pdp-secondary-actions">
+      {% if not user.is_admin_role %}
+      <form method="post" action="{% url 'wishlist:toggle' product.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+        <button type="submit" class="link-action" aria-pressed="{% if is_favorite %}true{% else %}false{% endif %}">
+          {% if is_favorite %}♥ en tus favoritos{% else %}♡ guardar en favoritos{% endif %}
+        </button>
+      </form>
+      {% endif %}
+      {% if in_compare %}
+      <a href="{% url 'catalog:compare' %}" class="link-action">✓ en la comparación — ver</a>
+      {% else %}
+      <form method="post" action="{% url 'catalog:compare_add' product.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}" />
+        <button type="submit" class="link-action">+ comparar</button>
+      </form>
+      {% endif %}
+    </div>
   </div>
 </div>
+
+{# C03: reseñas de clientes con pedidos entregados #}
+<section class="reviews-section" id="resenas" aria-labelledby="reviews-title">
+  <div class="reviews-head">
+    <h2 id="reviews-title">reseñas</h2>
+    {% if rating.count %}
+    <p class="reviews-score"><b>{{ rating.average }}</b> / 5 · {{ rating.count }} reseña{{ rating.count|pluralize }}</p>
+    {% endif %}
+  </div>
+
+  {% if can_review %}
+  <form method="post" action="{% url 'reviews:submit' product.slug %}" class="review-form" novalidate>
+    {% csrf_token %}
+    <p class="eyebrow">{% if own_review %}edita tu reseña{% else %}cuéntanos qué te pareció{% endif %}</p>
+    <fieldset class="star-input">
+      <legend class="sr-only">Calificación</legend>
+      {% for value, label in review_form.fields.rating.choices %}
+      <label title="{{ label }}">
+        <input type="radio" name="rating" value="{{ value }}" required
+               {% if review_form.initial.rating == value %}checked{% endif %} />
+        <span>{{ value }}★</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <div class="form-field">
+      <label for="id_comment">{{ review_form.comment.label }}</label>
+      {{ review_form.comment }}
+    </div>
+    <button type="submit" class="btn-primary" style="width:auto;">{% if own_review %}actualizar reseña{% else %}publicar reseña{% endif %}</button>
+  </form>
+  {% elif user.is_authenticated and not user.is_admin_role %}
+  <p class="search-note">Podrás reseñar este producto cuando recibas un pedido que lo incluya.</p>
+  {% endif %}
+
+  {% for review in reviews %}
+  <article class="review">
+    <p class="stars" aria-label="{{ review.rating }} de 5">{{ review.stars }}</p>
+    {% if review.comment %}<p>{{ review.comment|linebreaksbr }}</p>{% endif %}
+    <small>{{ review.user.first_name|default:review.user.username|lower }} · {{ review.created_at|date:"d/m/Y" }} · compra verificada</small>
+  </article>
+  {% empty %}
+  <p class="search-note">Todavía no hay reseñas para este producto.</p>
+  {% endfor %}
+</section>
+
+{# C02: productos relacionados #}
+{% if related_products %}
+<section class="products-section related-section" aria-labelledby="related-title">
+  <div class="section-heading"><h2 id="related-title">también te puede gustar</h2></div>
+  <div class="product-grid">
+    {% for product in related_products %}
+      {% include "catalog/_product_card.html" with product=product %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}

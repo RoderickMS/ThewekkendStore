@@ -1,0 +1,16 @@
+{% autoescape off %}Hola {{ order.user.first_name|default:order.user.username }},
+
+{% if status == "pendiente_pago" %}Recibimos tu pedido {{ order.number }}. Tienes el stock reservado mientras completas el pago con PayPal.{% elif status == "pagado" %}¡Gracias! Confirmamos el pago de tu pedido {{ order.number }}.{% if payment %} Referencia de pago: {{ payment.reference }}.{% endif %}{% elif status == "en_preparacion" %}Tu pedido {{ order.number }} está siendo preparado.{% elif status == "enviado" %}Tu pedido {{ order.number }} ya va en camino.{% elif status == "entregado" %}Tu pedido {{ order.number }} fue entregado. ¡Esperamos que lo disfrutes! Ya puedes dejar una reseña de tus productos.{% elif status == "cancelado" %}Tu pedido {{ order.number }} fue cancelado.{% if payment and payment.status == "reembolsado" %} El pago se registró como reembolsado.{% endif %}{% endif %}
+{% if note %}
+Nota: {{ note }}
+{% endif %}
+Resumen:
+{% for item in order.items.all %}- {{ item.quantity }} x {{ item.product_name }}{% if item.variant_label %} ({{ item.variant_label }}){% endif %}: ${{ item.subtotal|floatformat:2 }}
+{% endfor %}{% if order.discount %}Descuento ({{ order.coupon_code }}): -${{ order.discount|floatformat:2 }}
+{% endif %}Total: ${{ order.total|floatformat:2 }}
+
+Ver tu pedido: {{ order_url }}
+{% if status == "pagado" %}Comprobante PDF: {{ receipt_url }}
+{% endif %}
+— The Weekend Store
+{% endautoescape %}

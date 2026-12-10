@@ -1,24 +1,125 @@
 {% extends "base/base.html" %}
+{% load humanize %}
 
 {% block title %}Panel administrativo — the weekend store{% endblock %}
 
 {% block content %}
-<div class="panel-admin">
-  <h1>panel administrativo</h1>
-  <p class="panel-note" style="text-transform:none;">
-    Hola Admin
-  </p>
-
-  <h2 class="panel-subtitle">pedidos e inventario</h2>
-  <div class="stat-grid">
-    <a class="stat-card" href="{% url 'orders_panel:list' %}?estado=pagado"><b>{{ order_stats.to_prepare }}</b><span>pagados por preparar</span></a>
-    <a class="stat-card" href="{% url 'orders_panel:list' %}?estado=pendiente_pago"><b>{{ order_stats.pending_payment }}</b><span>pendientes de pago</span></a>
-    <a class="stat-card" href="{% url 'inventory:low_stock' %}"><b>{{ order_stats.low_stock }}</b><span>variantes con bajo stock</span></a>
+<div class="panel-admin wide">
+  <div class="dash-head">
+    <div>
+      <h1>panel administrativo</h1>
+      <p class="search-note">Hola {{ user.first_name|default:user.username }} · ventas simuladas con PayPal Sandbox</p>
+    </div>
+    {# M20: único control del dashboard (sin filtros complejos) #}
+    <nav class="status-tabs dash-periods" aria-label="Periodo del dashboard">
+      {% for key, label, days in periods %}
+      <a href="?periodo={{ key }}" class="{% if period.key == key %}is-active{% endif %}"{% if period.key == key %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
   </div>
-  <p style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap;">
-    <a href="{% url 'orders_panel:list' %}" class="btn-secondary">ver todos los pedidos ({{ order_stats.total }})</a>
-    <a href="{% url 'inventory:low_stock' %}" class="btn-secondary">alertas de stock</a>
-  </p>
+
+  {# Indicadores del periodo #}
+  <div class="stat-grid stat-grid-4">
+    <div class="stat-card"><b>${{ sales.total|floatformat:"2g" }}</b><span>ventas · {{ period.label }}</span></div>
+    <div class="stat-card"><b>{{ sales.count }}</b><span>pedidos pagados</span></div>
+    <div class="stat-card"><b>${{ sales.average|floatformat:"2g" }}</b><span>ticket promedio</span></div>
+    <a class="stat-card{% if low_stock_count %} is-alert{% endif %}" href="{% url 'inventory:low_stock' %}"><b>{{ low_stock_count }}</b><span>variantes con bajo stock{% if out_of_stock_count %} · {{ out_of_stock_count }} agotada{{ out_of_stock_count|pluralize }}{% endif %}</span></a>
+  </div>
+
+  {# Ventas por periodo #}
+  <section class="dash-card" aria-labelledby="sales-title">
+    <h2 id="sales-title" class="panel-subtitle">ventas por {% if period.by_month %}mes{% else %}día{% endif %} (usd)</h2>
+    {% if sales.count %}
+    <div class="bar-chart" role="img" aria-label="Ventas por {% if period.by_month %}mes{% else %}día{% endif %}, {{ period.label }}. Detalle en la tabla siguiente.">
+      {% for row in series %}
+      <div class="bar-col" title="{{ row.label }}: ${{ row.total|floatformat:"2g" }} · {{ row.count }} pedido{{ row.count|pluralize }}">
+        <span class="bar" style="height:{{ row.pct }}%"></span>
+        <span class="bar-tip">{{ row.label }}<br />${{ row.total|floatformat:"2g" }}</span>
+        {% if series|length <= 14 or forloop.first or forloop.last %}<span class="bar-label">{{ row.label }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <details class="dash-table">
+      <summary>ver como tabla</summary>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th>{% if period.by_month %}mes{% else %}día{% endif %}</th><th class="num">pedidos</th><th class="num">ventas</th></tr></thead>
+          <tbody>
+            {% for row in series %}{% if row.count %}
+            <tr><td>{{ row.label }}</td><td class="num">{{ row.count }}</td><td class="num">${{ row.total|floatformat:"2g" }}</td></tr>
+            {% endif %}{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% else %}
+    <p class="search-note">No hay ventas confirmadas en {{ period.label }}.</p>
+    {% endif %}
+  </section>
+
+  <div class="dash-grid">
+    {# Pedidos por estado #}
+    <section class="dash-card" aria-labelledby="status-title">
+      <h2 id="status-title" class="panel-subtitle">pedidos por estado · {{ period.label }}</h2>
+      <ul class="hbar-list">
+        {% for row in by_status %}
+        <li>
+          <a href="{% url 'orders_panel:list' %}?estado={{ row.value }}">
+            <span class="hbar-name"><span class="status-pill status-{{ row.value }}">{{ row.label|lower }}</span></span>
+            <span class="hbar-track"><span class="hbar" style="width:{{ row.pct }}%"></span></span>
+            <span class="hbar-value">{{ row.count }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="dash-foot"><a href="{% url 'orders_panel:list' %}" class="btn-secondary">ver todos los pedidos ({{ order_stats.total }})</a></p>
+    </section>
+
+    {# Productos más vendidos #}
+    <section class="dash-card" aria-labelledby="top-title">
+      <h2 id="top-title" class="panel-subtitle">más vendidos · {{ period.label }}</h2>
+      {% if top_products %}
+      <ol class="hbar-list ranked">
+        {% for row in top_products %}
+        <li title="{{ row.units }} unidad{{ row.units|pluralize:'es' }} · ${{ row.revenue|floatformat:"2g" }} en {{ row.orders }} pedido{{ row.orders|pluralize }}">
+          <span class="hbar-name">{{ row.product_name|lower }}</span>
+          <span class="hbar-track"><span class="hbar" style="width:{{ row.pct }}%"></span></span>
+          <span class="hbar-value">{{ row.units }} u · ${{ row.revenue|floatformat:"2g" }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="search-note">Sin ventas en este periodo.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  {# Bajo stock (M21) #}
+  <section class="dash-card" aria-labelledby="low-title">
+    <h2 id="low-title" class="panel-subtitle">productos con bajo stock</h2>
+    {% if low_stock %}
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead><tr><th>producto</th><th>variante</th><th class="num">stock</th><th class="num">umbral</th><th>estado</th></tr></thead>
+        <tbody>
+          {% for variant in low_stock %}
+          <tr>
+            <td>{{ variant.product.name|lower }}</td>
+            <td>{{ variant.label }}</td>
+            <td class="num"><b>{{ variant.stock_quantity }}</b></td>
+            <td class="num">{{ variant.product.low_stock_threshold }}</td>
+            <td>{% if variant.stock_quantity == 0 %}<span class="status-pill status-cancelado">✕ agotado</span>{% else %}<span class="status-pill status-pendiente_pago">! bajo stock</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if low_stock_count > low_stock|length %}<p class="search-note">mostrando {{ low_stock|length }} de {{ low_stock_count }} (los de menor stock primero)</p>{% endif %}
+    <p class="dash-foot"><a href="{% url 'inventory:low_stock' %}" class="btn-secondary">ver todas las alertas</a></p>
+    {% else %}
+    <p class="search-note">Todo el inventario está por encima de su umbral.</p>
+    {% endif %}
+  </section>
 
   <h2 class="panel-subtitle">catálogo</h2>
   <div class="stat-grid">
@@ -26,9 +127,12 @@
     <div class="stat-card"><b>{{ stats.total_products }}</b><span>productos</span></div>
     <div class="stat-card"><b>{{ stats.active_products }}</b><span>productos activos</span></div>
   </div>
-  <p style="margin-top:30px;font-size:12px;">
-    Gestión completa de categorías, productos, variantes e inventario:
-    <a href="/admin/" style="text-decoration:underline;">ir al administrador de Django →</a>
+  <p class="dash-links">
+    <a href="/admin/catalog/product/">productos</a>
+    <a href="/admin/coupons/coupon/">cupones</a>
+    <a href="/admin/reviews/review/">reseñas</a>
+    <a href="/admin/inventory/stockmovement/">movimientos de inventario</a>
+    <a href="/admin/">administrador de Django →</a>
   </p>
 </div>
 {% endblock %}
